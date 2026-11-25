@@ -1,0 +1,12 @@
+[
+  { "id": "vampire",     "name": "Вампир",     "categories": ["cannibals", "harm", "bloodsuckers", "cursed"] },
+  { "id": "ghoul",       "name": "Упырь",      "categories": ["cannibals", "harm", "bloodsuckers", "flesh_eaters"] },
+  { "id": "zombie",      "name": "Зомби",      "categories": ["cannibals", "harm", "flesh_eaters"] },
+  { "id": "mummy",       "name": "Мумия",      "categories": ["cursed", "ancient"] },
+  { "id": "werewolf",    "name": "Оборотень",  "categories": ["cursed", "beasts"] },
+  { "id": "banshee",     "name": "Банши",      "categories": ["spirits", "harm", "life_drainers"] },
+  { "id": "siren",       "name": "Сирена",     "categories": ["water", "harm", "seducers"] },
+  { "id": "succubus",    "name": "Суккуб",     "categories": ["demons", "harm", "bloodsuckers", "life_drainers", "seducers"] },
+  { "id": "poltergeist", "name": "Полтергейст","categories": ["spirits", "harm", "pranksters", "invisible"] },
+  { "id": "gorgon",      "name": "Горгона",    "categories": ["vengeful", "cursed", "ancient", "beasts"] }
+]

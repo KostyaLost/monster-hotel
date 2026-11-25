@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Отель свиданий для монстров</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Временный тестовый клиент для проверки сервера.
+       Настоящий интерфейс делает клиентская часть команды. -->
+
+  <h1>Отель свиданий для монстров</h1>
+  <p id="error" class="error"></p>
+
+  <!-- Экран входа -->
+  <section id="screen-login" class="screen">
+    <input id="nick" placeholder="Ваш ник" maxlength="12">
+    <button id="btn-create">Создать комнату</button>
+    <div class="row">
+      <input id="code" placeholder="Код" maxlength="4">
+      <button id="btn-join">Войти</button>
+    </div>
+  </section>
+
+  <!-- Лобби -->
+  <section id="screen-lobby" class="screen hidden">
+    <p>Код комнаты: <b id="room-code"></b></p>
+    <ul id="players"></ul>
+    <button id="btn-start" class="hidden">Старт</button>
+    <p id="wait-host" class="hidden">Ждём, пока хост начнёт игру…</p>
+  </section>
+
+  <!-- Карточка роли -->
+  <section id="screen-card" class="screen hidden">
+    <h2 id="card-title"></h2>
+    <p id="card-text"></p>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
