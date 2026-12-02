@@ -1,6 +1,5 @@
-// Точка входа: HTTP-сервер, раздача клиента и обработка событий Socket.IO.
-// Логики игры здесь минимум: проверяем запрос, вызываем функции из game.js
-// и rooms.js, рассылаем результат.
+// Точка входа: HTTP-сервер, раздача клиента и приём событий Socket.IO.
+// Логики игры здесь нет: события проверяются и передаются в flow.js.
 
 const fs = require("fs");
 const path = require("path");
@@ -10,48 +9,62 @@ const { Server } = require("socket.io");
 
 const config = require("./config");
 const rooms = require("./rooms");
-const { assignRoles } = require("./game");
+const { createFlow } = require("./flow");
+
+// ---------- Данные из data/ ----------
+
 // Читает JSON из data/. Если файла нет — пустой массив и предупреждение.
 function loadData(name) {
   const file = path.join(__dirname, "..", "data", name);
   if (!fs.existsSync(file)) {
-    console.warn(`Нет файла data/${name}`);
+    console.warn(`⚠ Нет файла data/${name} — игра без него не запустится`);
     return [];
   }
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
-const monsters = loadData("monsters.json");
-const categories = loadData("categories.json");
+
+const data = {
+  monsters: loadData("monsters.json"),
+  categories: loadData("categories.json"),
+  themes: loadData("themes.json"),
+  questions: loadData("questions.json"),
+};
+// Вопросы можно писать строками — превращаем в { id, text }
+data.questions = data.questions.map((q, i) => (typeof q === "string" ? { id: "q" + (i + 1), text: q } : q));
+// ---------- HTTP ----------
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
+const flow = createFlow(io, data);
 
-// Отдаём файлы клиента из папки /client
+// Клиент раздаётся из client/. Папка data/ НЕ раздаётся: там темы и вопросы.
 app.use(express.static(path.join(__dirname, "..", "client")));
-// Публичная справка для клиента: монстры и категории
+
+// Публичная справка для клиента: монстры и категории (Н1)
 app.get("/api/reference", (req, res) => {
-  res.json({ monsters, categories });
+  res.json({ monsters: data.monsters, categories: data.categories });
 });
 
+// ---------- Socket.IO ----------
 
-// Проверка и очистка ника
 function cleanNick(nick) {
   if (typeof nick !== "string") return null;
   const trimmed = nick.trim().slice(0, config.NICK_MAX_LENGTH);
   return trimmed.length > 0 ? trimmed : null;
 }
 
-// Разослать всем в комнате её публичное состояние
-function broadcastRoom(room) {
-  io.to(room.code).emit("room_update", rooms.publicState(room));
-}
-
 io.on("connection", (socket) => {
-  console.log("Подключился:", socket.id);
+  let currentCode = null; // код комнаты этого игрока
 
-  // Код комнаты, в которой сейчас этот игрок
-  let currentCode = null;
+  // Комната игрока или null
+  const myRoom = () => (currentCode ? rooms.getRoom(currentCode) : null);
+
+  // Обёртка для игровых событий: находит комнату и передаёт данные в flow
+  const gameEvent = (handler) => (payload) => {
+    const room = myRoom();
+    if (room) handler(room, socket.id, payload || {});
+  };
 
   socket.on("create_room", ({ nick } = {}) => {
     const name = cleanNick(nick);
@@ -61,7 +74,7 @@ io.on("connection", (socket) => {
     const room = rooms.createRoom(socket.id, name);
     currentCode = room.code;
     socket.join(room.code); // комната Socket.IO = код комнаты
-    broadcastRoom(room);
+    flow.broadcastRoom(room);
     console.log(`${name} создал комнату ${room.code}`);
   });
 
@@ -76,37 +89,29 @@ io.on("connection", (socket) => {
 
     currentCode = roomCode;
     socket.join(roomCode);
-    broadcastRoom(result.room);
+    flow.broadcastRoom(result.room);
     console.log(`${name} зашёл в комнату ${roomCode}`);
   });
 
   socket.on("start_game", () => {
-    const room = rooms.getRoom(currentCode);
+    const room = myRoom();
     if (!room) return;
     if (room.hostId !== socket.id) return socket.emit("error_msg", "Начать игру может только хост");
-    if (room.phase !== "lobby") return;
+    if (room.phase !== "lobby" && room.phase !== "game_over") return;
     if (room.players.length < config.MIN_PLAYERS) {
       return socket.emit("error_msg", `Нужно минимум ${config.MIN_PLAYERS} игрока`);
     }
-
-    room.cards = assignRoles(room.players, monsters);
-    room.phase = "roles";
-    broadcastRoom(room);
-
-    // Каждому — ЛИЧНО его карточку. io.to(socketId) отправляет одному игроку.
-    for (const p of room.players) {
-      io.to(p.id).emit("your_card", room.cards[p.id]);
-    }
+    const error = flow.startGame(room);
+    if (error) return socket.emit("error_msg", error);
     console.log(`Игра в комнате ${room.code} началась`);
-
-    // Следующий шаг: через config.CARD_READ_TIME секунд начать первый раунд
   });
 
+  // Н5: здесь появятся pick_question и answer
+
   socket.on("disconnect", () => {
-    console.log("Отключился:", socket.id);
     if (!currentCode) return;
     const room = rooms.leaveRoom(currentCode, socket.id);
-    if (room) broadcastRoom(room);
+    if (room) flow.onPlayerLeft(room);
   });
 });
 
