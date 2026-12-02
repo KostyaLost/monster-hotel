@@ -2,6 +2,7 @@
 // Логики игры здесь минимум: проверяем запрос, вызываем функции из game.js
 // и rooms.js, рассылаем результат.
 
+const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const express = require("express");
@@ -10,7 +11,17 @@ const { Server } = require("socket.io");
 const config = require("./config");
 const rooms = require("./rooms");
 const { assignRoles } = require("./game");
-const monsters = require("../data/monsters.json");
+// Читает JSON из data/. Если файла нет — пустой массив и предупреждение.
+function loadData(name) {
+  const file = path.join(__dirname, "..", "data", name);
+  if (!fs.existsSync(file)) {
+    console.warn(`Нет файла data/${name}`);
+    return [];
+  }
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+const monsters = loadData("monsters.json");
+const categories = loadData("categories.json");
 
 const app = express();
 const server = http.createServer(app);
@@ -18,6 +29,11 @@ const io = new Server(server);
 
 // Отдаём файлы клиента из папки /client
 app.use(express.static(path.join(__dirname, "..", "client")));
+// Публичная справка для клиента: монстры и категории
+app.get("/api/reference", (req, res) => {
+  res.json({ monsters, categories });
+});
+
 
 // Проверка и очистка ника
 function cleanNick(nick) {

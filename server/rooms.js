@@ -20,7 +20,7 @@ function createRoom(hostId, nick) {
     code,
     hostId,
     phase: "lobby",
-    players: [{ id: hostId, nick }],
+    players: [{ id: hostId, nick, alive: true }],
     cards: {},
   };
   rooms.set(code, room);
@@ -36,7 +36,7 @@ function joinRoom(code, playerId, nick) {
   if (room.players.some((p) => p.nick.toLowerCase() === nick.toLowerCase())) {
     return { error: "Такой ник уже занят" };
   }
-  room.players.push({ id: playerId, nick });
+  room.players.push({ id: playerId, nick, alive: true });
   return { room };
 }
 
@@ -61,7 +61,7 @@ function publicState(room) {
     code: room.code,
     hostId: room.hostId,
     phase: room.phase,
-    players: room.players.map((p) => ({ id: p.id, nick: p.nick })),
+    players: room.players.map((p) => ({ id: p.id, nick: p.nick, alive: p.alive })),
   };
 }
 
