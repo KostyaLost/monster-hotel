@@ -106,7 +106,9 @@ io.on("connection", (socket) => {
     console.log(`Игра в комнате ${room.code} началась`);
   });
 
-  // Н5: здесь появятся pick_question и answer
+  socket.on("pick_question", gameEvent(flow.onPickQuestion));
+  socket.on("answer", gameEvent(flow.onAnswer));
+  // Неделя 2: bar_pick, chat, vote, hunt, spy
 
   socket.on("disconnect", () => {
     if (!currentCode) return;
