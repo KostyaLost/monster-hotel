@@ -9,4 +9,4 @@
   { "id": "succubus",    "name": "Суккуб",     "categories": ["demons", "harm", "bloodsuckers", "life_drainers", "seducers"] },
   { "id": "poltergeist", "name": "Полтергейст","categories": ["spirits", "harm", "pranksters", "invisible"] },
   { "id": "gorgon",      "name": "Горгона",    "categories": ["vengeful", "cursed", "ancient", "beasts"] }
-]
+] 
