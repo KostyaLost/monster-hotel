@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Отладка сервера — Отель свиданий</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #15121c; color: #eee; }
+  header { display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #241d33; position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
+  header b { margin-right: 8px; }
+  button { font: inherit; padding: 5px 10px; border: 0; border-radius: 6px; background: #6a4fc2; color: #fff; cursor: pointer; }
+  button:hover { background: #7d62d6; }
+  button:disabled { background: #444; cursor: default; }
+  button.ghost { background: #3a3150; }
+  input, select { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid #555; background: #1d1828; color: #eee; }
+  #panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 12px; }
+  .panel { background: #1f1a2b; border: 2px solid #3a3150; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .panel.hunter { border-color: #c2504f; }
+  .panel.dead { opacity: 0.5; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .title { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 15px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #3a3150; }
+  .badge.hunter { background: #c2504f; }
+  .badge.monster { background: #2f8f5b; }
+  .box { background: #17131f; border-radius: 8px; padding: 8px; }
+  .box h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; color: #a99bd0; letter-spacing: 0.04em; }
+  .phase { font-size: 16px; font-weight: 600; }
+  .timer { float: right; font-variant-numeric: tabular-nums; }
+  .timer.low { color: #ff7a7a; }
+  .muted { color: #999; }
+  .q { color: #c9b8ff; }
+  .a { color: #fff; }
+  .silent { color: #888; font-style: italic; }
+  .warn { color: #ffb347; }
+  .list { margin: 0; padding-left: 18px; }
+  .log { font: 11px/1.35 monospace; max-height: 160px; overflow: auto; white-space: pre-wrap; color: #aaa; }
+  .empty { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <b>Отладка сервера</b>
+  <button id="add">+ Игрок</button>
+  <button id="start" disabled>Старт (от хоста)</button>
+  <label class="row"><input type="checkbox" id="auto"> авто-игра (сами выбирают вопросы, отвечают, голосуют)</label>
+  <label class="row">скорость:
+    <select id="speed">
+      <option value="4000">медленно (4 с на действие)</option>
+      <option value="2000" selected>нормально (2 с)</option>
+      <option value="500">быстро (0,5 с)</option>
+    </select>
+  </label>
+  <span class="muted" id="roomInfo">Комната ещё не создана</span>
+</header>
+<div id="panels"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+"use strict";
+// Отладочная страница для проверки сервера. Каждая колонка — отдельный игрок
+// со своим подключением. Весь текст выводится через textContent.
+
+const NAMES = ["Наташа", "Юля", "Саша", "Костя", "Аня", "Петя", "Глеб", "Оля"];
+const panels = [];
+let roomCode = null;
+let reference = { monsters: [], categories: [] };
+fetch("/api/reference").then((r) => r.json()).then((d) => (reference = d)).catch(() => {});
+
+const $ = (id) => document.getElementById(id);
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined && text !== null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function btn(text, onClick, cls) {
+  const b = el("button", text, cls);
+  b.onclick = onClick;
+  return b;
+}
+const auto = () => $("auto").checked;
+const autoDelay = () => Number($("speed").value);
+const nickById = (p, id) => ((p.room && p.room.players.find((x) => x.id === id)) || {}).nick || "?";
+
+$("add").onclick = () => addPlayer();
+$("start").onclick = () => {
+  const host = panels.find((p) => p.room && p.room.hostId === p.socket.id);
+  if (host) host.socket.emit("start_game");
+};
+
+function addPlayer() {
+  if (panels.length >= 8) return;
+  const nick = NAMES[panels.length];
+  const socket = io({ forceNew: true });
+  const p = {
+    nick, socket, room: null, card: null, phase: null, round: 0, end: 0,
+    roundInfo: null, date: null, options: null, question: null, transcript: [],
+    blocked: false, bar: false, barDone: false, clues: [], chat: [], vote: null,
+    night: null, lastResult: null, alibi: null, gameOver: null, log: [],
+  };
+  panels.push(p);
+  p.root = el("div", null, "panel");
+  $("panels").appendChild(p.root);
+
+  socket.onAny((event, data) => {
+    p.log.unshift(`${new Date().toLocaleTimeString()} ${event} ${JSON.stringify(data)}`);
+    p.log.length = Math.min(p.log.length, 40);
+  });
+  socket.on("connect", () => {
+    if (!roomCode && panels[0] === p) socket.emit("create_room", { nick });
+    else if (roomCode) socket.emit("join_room", { code: roomCode, nick });
+  });
+  socket.on("error_msg", (m) => { p.lastResult = "Ошибка: " + m; render(p); });
+  socket.on("room_update", (r) => {
+    p.room = r;
+    if (!roomCode) {
+      roomCode = r.code;
+      $("roomInfo").textContent = "Комната " + r.code;
+      panels.slice(1).forEach((x) => x.socket.connected && x.socket.emit("join_room", { code: roomCode, nick: x.nick }));
+    }
+    $("start").disabled = !(r.phase === "lobby" || r.phase === "game_over");
+    render(p);
+  });
+  socket.on("your_card", (c) => {
+    Object.assign(p, { card: c, clues: [], chat: [], gameOver: null, lastResult: null, alibi: null, transcript: [] });
+    render(p);
+  });
+  socket.on("phase", ({ name, seconds, round }) => {
+    p.phase = name; p.round = round; p.end = Date.now() + seconds * 1000;
+    if (name === "dates") { p.transcript = []; p.options = null; p.question = null; }
+    if (name === "vote") p.vote = null;
+    if (name === "night") p.night = { target: "", monster: "", spied: false, sent: false };
+    if (auto()) setTimeout(() => autoAct(p), Math.min(autoDelay(), seconds * 500));
+    render(p);
+  });
+  socket.on("round_start", (r) => { p.roundInfo = r; p.date = null; p.bar = false; p.barDone = false; render(p); });
+  socket.on("date_start", (d) => {
+    if (d.bar) { p.bar = true; p.date = null; } else { p.bar = false; p.date = d; }
+    if (d.bar && auto()) setTimeout(() => autoBar(p), autoDelay());
+    render(p);
+  });
+  socket.on("question_options", ({ options }) => {
+    p.options = options;
+    if (auto()) setTimeout(() => pick(p, options[0].id), autoDelay());
+    render(p);
+  });
+  socket.on("question", (q) => {
+    p.options = null; p.question = q; p.blocked = false;
+    p.transcript.push({ cls: "q", text: `${nickById(p, q.askerId)} спрашивает: ${q.text}` });
+    if (auto() && q.askerId !== socket.id) setTimeout(() => socket.emit("answer", { text: `Ответ от ${nick}` }), autoDelay());
+    render(p);
+  });
+  socket.on("answer_shown", (a) => {
+    p.question = null;
+    p.root.querySelectorAll('input[data-k="answer"]').forEach((i) => (i.value = ""));
+    p.transcript.push({ cls: a.silent ? "silent" : "a", text: `${nickById(p, a.fromId)}: ${a.text}` });
+    render(p);
+  });
+  socket.on("blocked", (b) => { p.blocked = b.reason; render(p); });
+  socket.on("clue", (c) => { p.clues.push(c); if (c.source === "bar") p.barDone = true; render(p); });
+  socket.on("chat_message", (m) => { p.chat.push(`${m.nick}: ${m.text}`); render(p); });
+  socket.on("vote_result", (r) => {
+    const who = r.evictedId ? nickById(p, r.evictedId) : null;
+    const card = r.card ? (r.card.role === "hunter" ? "ОХОТНИК" : r.card.monster.name) : "";
+    p.lastResult = who ? `Выселен ${who} — ${card}` : "Никто не выселен";
+    render(p);
+  });
+  socket.on("morning", (m) => {
+    if (m.caughtId) p.lastResult = `Утро: ${nickById(p, m.caughtId)} пойман охотником (${m.card.monster.name})`;
+    else if (m.attemptedId) p.lastResult = `Утро: кто-то ломился к ${nickById(p, m.attemptedId)}`;
+    else p.lastResult = "Утро: ночь прошла спокойно";
+    render(p);
+  });
+  socket.on("alibi", (a) => { p.alibi = `Ты точно знаешь: ${a.nick} — не охотник`; render(p); });
+  socket.on("game_over", (g) => { p.gameOver = g; render(p); });
+
+  render(p);
+}
+
+function pick(p, id) { p.socket.emit("pick_question", { id }); }
+function autoBar(p) {
+  const t = alive(p).find((x) => x.id !== p.socket.id);
+  if (t && !p.barDone) p.socket.emit("bar_pick", { targetId: t.id });
+}
+function alive(p) { return p.room ? p.room.players.filter((x) => x.alive) : []; }
+function iAmAlive(p) { const me = p.room && p.room.players.find((x) => x.id === p.socket.id); return Boolean(me && me.alive); }
+
+function autoAct(p) {
+  if (!iAmAlive(p)) return;
+  const others = alive(p).filter((x) => x.id !== p.socket.id);
+  if (p.phase === "discussion") p.socket.emit("chat", { text: `Я ${p.nick}, я точно не охотник` });
+  if (p.phase === "vote" && others.length) {
+    const t = Math.random() < 0.5 ? others[Math.floor(Math.random() * others.length)].id : "skip";
+    p.vote = t; p.socket.emit("vote", { targetId: t });
+  }
+  if (p.phase === "night" && p.card && p.card.role === "hunter" && others.length && reference.monsters.length) {
+    const t = others[Math.floor(Math.random() * others.length)];
+    const m = reference.monsters[Math.floor(Math.random() * reference.monsters.length)];
+    p.socket.emit("hunt", { targetId: t.id, monsterId: m.id });
+  }
+}
+
+const PHASES = {
+  lobby: "Лобби", roles: "Читаем карточки", dates: "Свидания", clues: "Улики",
+  discussion: "Церемония: обсуждение", vote: "Церемония: голосование", night: "Ночь",
+  morning: "Утро", game_over: "Игра окончена",
+};
+
+function box(title, ...children) {
+  const b = el("div", null, "box");
+  b.appendChild(el("h4", title));
+  children.filter(Boolean).forEach((c) => b.appendChild(c));
+  return b;
+}
+
+function render(p) {
+  const r = p.root;
+  // Сохраняем набранный текст, чтобы перерисовка его не стёрла
+  const saved = {};
+  let focused = null;
+  r.querySelectorAll("input[data-k]").forEach((i) => {
+    saved[i.dataset.k] = i.value;
+    if (document.activeElement === i) focused = i.dataset.k;
+  });
+  const keep = (inp, key) => {
+    inp.dataset.k = key;
+    if (saved[key]) inp.value = saved[key];
+    if (focused === key) setTimeout(() => inp.focus(), 0);
+  };
+  r.replaceChildren();
+  r.className = "panel" + (p.card && p.card.role === "hunter" ? " hunter" : "") + (p.room && !iAmAlive(p) && p.phase !== "lobby" ? " dead" : "");
+
+  // Заголовок
+  const title = el("div", null, "title");
+  const isHost = p.room && p.room.hostId === p.socket.id;
+  title.appendChild(el("span", p.nick + (isHost ? " 👑" : "") + (p.room && !iAmAlive(p) && p.phase && p.phase !== "lobby" ? " (выбыл)" : "")));
+  if (p.card) {
+    const m = p.card.role === "hunter" ? p.card.cover : p.card.monster;
+    title.appendChild(el("span", p.card.role === "hunter" ? `ОХОТНИК · прикрытие ${m.name}` : m.name, "badge " + p.card.role));
+  }
+  r.appendChild(title);
+
+  // Фаза
+  const ph = el("div", null, "box");
+  const phName = el("span", (PHASES[p.phase] || "Подключение…") + (p.round ? ` · раунд ${p.round}` : ""), "phase");
+  ph.appendChild(phName);
+  p.timerEl = el("span", "", "timer");
+  ph.appendChild(p.timerEl);
+  r.appendChild(ph);
+
+  if (p.phase === "lobby" || !p.phase) {
+    const list = el("ul", null, "list");
+    (p.room ? p.room.players : []).forEach((x) => list.appendChild(el("li", x.nick)));
+    r.appendChild(box("Игроки в комнате", list));
+  }
+
+  // Тема
+  if (p.roundInfo) {
+    const ri = p.roundInfo;
+    r.appendChild(box("Тема вечера",
+      ri.theme ? el("div", `${ri.theme} · твоё слово: «${ri.word}»`) : el("div", `Варианты: ${ri.themeOptions.join(" / ")}`, "warn")));
+  }
+
+  // Свидание
+  if (p.phase === "dates" && p.date) {
+    const kids = [el("div", `Партнёр: ${p.date.partnerNick}`, "muted")];
+    p.transcript.forEach((t) => kids.push(el("div", t.text, t.cls)));
+    if (p.options) {
+      kids.push(el("div", "Твой ход — выбери вопрос:", "warn"));
+      p.options.forEach((o) => kids.push(btn(o.text, () => pick(p, o.id), "ghost")));
+    } else if (p.question && p.question.askerId !== p.socket.id) {
+      const inp = el("input"); inp.placeholder = "Ответ (до 100 символов)"; inp.maxLength = 100; inp.style.flex = "1";
+      keep(inp, "answer");
+      const send = () => { if (inp.value.trim()) p.socket.emit("answer", { text: inp.value }); };
+      inp.onkeydown = (e) => e.key === "Enter" && send();
+      const row = el("div", null, "row"); row.append(inp, btn("Ответить", send));
+      kids.push(row);
+      if (p.blocked) kids.push(el("div", p.blocked, "warn"));
+    } else if (p.question) {
+      kids.push(el("div", "Ждём ответа…", "muted"));
+    } else {
+      kids.push(el("div", "Ждём вопроса…", "muted"));
+    }
+    r.appendChild(box("Свидание", ...kids));
+  }
+
+  // Бар
+  if (p.phase === "dates" && p.bar) {
+    const kids = [el("div", p.barDone ? "Бармен уже дал тебе улику" : "Ты у бара. О ком спросить бармена?", "muted")];
+    if (!p.barDone) alive(p).filter((x) => x.id !== p.socket.id).forEach((x) => kids.push(btn(x.nick, () => { p.socket.emit("bar_pick", { targetId: x.id }); }, "ghost")));
+    r.appendChild(box("Бар", ...kids));
+  }
+
+  // Церемония
+  if ((p.phase === "discussion" || p.phase === "vote") && iAmAlive(p)) {
+    const inp = el("input"); inp.placeholder = "Сообщение в общий чат"; inp.maxLength = 150; inp.style.flex = "1";
+    keep(inp, "chat");
+    const send = () => { if (inp.value.trim()) { p.socket.emit("chat", { text: inp.value }); inp.value = ""; } };
+    inp.onkeydown = (e) => e.key === "Enter" && send();
+    const row = el("div", null, "row"); row.append(inp, btn("→", send));
+    const kids = [row];
+    if (p.phase === "vote") {
+      const vr = el("div", null, "row");
+      alive(p).filter((x) => x.id !== p.socket.id).forEach((x) =>
+        vr.appendChild(btn((p.vote === x.id ? "✔ " : "") + x.nick, () => { p.vote = x.id; p.socket.emit("vote", { targetId: x.id }); render(p); }, p.vote === x.id ? "" : "ghost")));
+      vr.appendChild(btn((p.vote === "skip" ? "✔ " : "") + "Пропустить", () => { p.vote = "skip"; p.socket.emit("vote", { targetId: "skip" }); render(p); }, p.vote === "skip" ? "" : "ghost"));
+      kids.push(el("div", "Кого выселить?", "warn"), vr);
+    }
+    r.appendChild(box("Церемония", ...kids));
+  }
+  if (p.chat.length && ["discussion", "vote"].includes(p.phase)) {
+    r.appendChild(box("Общий чат", ...p.chat.slice(-8).map((t) => el("div", t))));
+  }
+
+  // Ночь
+  if (p.phase === "night") {
+    if (p.card && p.card.role === "hunter" && iAmAlive(p)) {
+      const tSel = el("select"); tSel.appendChild(el("option", "— кого —"));
+      alive(p).filter((x) => x.id !== p.socket.id).forEach((x) => { const o = el("option", x.nick); o.value = x.id; tSel.appendChild(o); });
+      const mSel = el("select"); mSel.appendChild(el("option", "— какой вид —"));
+      reference.monsters.forEach((m) => { const o = el("option", m.name); o.value = m.id; mSel.appendChild(o); });
+      if (p.night.target) tSel.value = p.night.target;
+      if (p.night.monster) mSel.value = p.night.monster;
+      tSel.onchange = () => (p.night.target = tSel.value);
+      mSel.onchange = () => (p.night.monster = mSel.value);
+      const huntBtn = btn(p.night.sent ? "Выбор отправлен ✔" : "Охотиться", () => {
+        if (!p.night.target || !p.night.monster) return;
+        p.socket.emit("hunt", { targetId: p.night.target, monsterId: p.night.monster });
+        p.night.sent = true; render(p);
+      });
+      const kids = [el("div", null, "row"), el("div", null, "row")];
+      kids[0].append(tSel, mSel, huntBtn);
+      if (p.round % 2 === 0) {
+        kids[1].append(btn(p.night.spied ? "Слежка использована" : "Следить за выбранным", () => {
+          if (!p.night.target || p.night.spied) return;
+          p.socket.emit("spy", { targetId: p.night.target }); p.night.spied = true; render(p);
+        }, "ghost"));
+      } else kids[1].append(el("span", "Слежка доступна в чётные раунды", "muted"));
+      r.appendChild(box("Охота", ...kids));
+    } else {
+      r.appendChild(box("Ночь", el("div", "Отель спит…", "muted")));
+    }
+  }
+
+  // Итоги
+  if (p.lastResult && ["vote", "night", "morning", "dates", "game_over"].includes(p.phase)) r.appendChild(box("Последнее событие", el("div", p.lastResult)));
+  if (p.alibi) r.appendChild(box("Алиби", el("div", p.alibi, "warn")));
+
+  // Улики
+  if (p.clues.length) {
+    const list = el("ul", null, "list");
+    p.clues.forEach((c) => list.appendChild(el("li", `${c.aboutNick}: ${c.text} (${c.source === "date" ? "свидание" : c.source === "bar" ? "бар" : "слежка"})`)));
+    r.appendChild(box("Блокнот улик", list));
+  }
+
+  // Финал
+  if (p.gameOver) {
+    const g = p.gameOver;
+    const list = el("ul", null, "list");
+    Object.values(g.cards).forEach((c) => list.appendChild(el("li", `${c.nick}: ${c.role === "hunter" ? "ОХОТНИК (прикрытие " + c.cover.name + ")" : c.monster.name}`)));
+    r.appendChild(box(g.winner === "hunter" ? "Победил охотник" : "Победили монстры",
+      el("div", g.reason), list, el("div", "Темы: " + (g.themes || []).join(", "), "muted")));
+  }
+
+  // Журнал событий
+  const det = el("details");
+  det.appendChild(el("summary", "Все события от сервера", "muted"));
+  det.appendChild(el("div", p.log.join("\n"), "log"));
+  r.appendChild(det);
+}
+
+// Таймеры фаз
+setInterval(() => {
+  panels.forEach((p) => {
+    if (!p.timerEl || !p.end) return;
+    const left = Math.max(0, Math.ceil((p.end - Date.now()) / 1000));
+    p.timerEl.textContent = p.phase === "game_over" ? "" : left + " с";
+    p.timerEl.className = "timer" + (left <= 5 ? " low" : "");
+  });
+}, 250);
+
+addPlayer();
+addPlayer();
+</script>
+</body>
+</html>

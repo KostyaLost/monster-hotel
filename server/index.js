@@ -40,7 +40,8 @@ const flow = createFlow(io, data);
 
 // Клиент раздаётся из client/. Папка data/ НЕ раздаётся: там темы и вопросы.
 app.use(express.static(path.join(__dirname, "..", "client")));
-
+// Отладочная страница сервера: http://localhost:3000/debug
+app.use("/debug", express.static(path.join(__dirname, "..", "debug")));
 // Публичная справка для клиента: монстры и категории (Н1)
 app.get("/api/reference", (req, res) => {
   res.json({ monsters: data.monsters, categories: data.categories });
