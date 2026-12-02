@@ -5,40 +5,205 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Отель свиданий для монстров</title>
     <link rel="stylesheet" href="style.css" />
+    <script src="/socket.io/socket.io.js"></script>
+    <script defer src="main.js"></script>
   </head>
   <body>
-    <!-- Временный тестовый клиент для проверки сервера.
-       Настоящий интерфейс делает клиентская часть команды. -->
+    <main class="app">
+      <!-- ГЛАВНЫЙ ЭКРАН -->
+      <section id="welcome-screen" class="screen welcome-screen">
+        <div class="welcome-image image-placeholder">
+          <img
+            src="assets/images/welcome.webp"
+            alt="Приветственная иллюстрация"
+          />
+          <span class="placeholder-label">Приветственная картинка</span>
+        </div>
 
-    <h1>Отель свиданий для монстров</h1>
-    <p id="error" class="error"></p>
+        <div class="welcome-info">
+          <div class="game-title">
+            <span class="title-small">Добро пожаловать в</span>
+            <h1>ОТЕЛЬ<br />СВИДАНИЙ<br />ДЛЯ МОНСТРОВ</h1>
+          </div>
 
-    <!-- Экран входа -->
-    <section id="screen-login" class="screen">
-      <input id="nick" placeholder="Ваш ник" maxlength="12" />
-      <button id="btn-create">Создать комнату</button>
-      <div class="row">
-        <input id="code" placeholder="Код" maxlength="4" />
-        <button id="btn-join">Войти</button>
-      </div>
-    </section>
+          <button id="enter-button" class="big-button">Войти в отель</button>
+        </div>
+      </section>
 
-    <!-- Лобби -->
-    <section id="screen-lobby" class="screen hidden">
-      <p>Код комнаты: <b id="room-code"></b></p>
-      <ul id="players"></ul>
-      <button id="btn-start" class="hidden">Старт</button>
-      <p id="wait-host" class="hidden">Ждём, пока хост начнёт игру…</p>
-    </section>
+      <!-- ВХОД В КОМНАТУ -->
+      <section id="login-screen" class="screen login-screen" hidden>
+        <div class="login-box">
+          <h2>ЗАСЕЛЕНИЕ</h2>
 
-    <!-- Карточка роли -->
-    <section id="screen-card" class="screen hidden">
-      <h2 id="card-title"></h2>
-      <p id="card-text"></p>
-    </section>
+          <label for="nick-input">Ваше имя</label>
+          <input id="nick-input" maxlength="12" placeholder="Введите ник" />
 
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="main.js"></script>
+          <button id="create-room-button" class="big-button">
+            Создать комнату
+          </button>
+
+          <div class="or-line">ИЛИ</div>
+
+          <label for="code-input">Код комнаты</label>
+          <input id="code-input" maxlength="4" placeholder="ABCD" />
+
+          <button id="join-room-button" class="big-button">
+            Войти по коду
+          </button>
+
+          <button class="back-button" data-screen="welcome-screen">
+            Назад
+          </button>
+        </div>
+      </section>
+
+      <!-- ЛОББИ -->
+      <section id="lobby-screen" class="screen lobby-screen" hidden>
+        <div class="lobby-box">
+          <h2>КОМНАТА ОЖИДАНИЯ</h2>
+
+          <div class="room-code">
+            Код комнаты:
+            <strong id="room-code">----</strong>
+            <button id="copy-code-button">Копировать</button>
+          </div>
+
+          <h3>Гости отеля</h3>
+          <div id="player-list" class="player-list"></div>
+
+          <button id="start-game-button" class="big-button">Продолжить</button>
+
+          <button class="back-button" data-screen="login-screen">Назад</button>
+        </div>
+      </section>
+
+      <!-- ВЫБОР ПЕРСОНАЖЕЙ -->
+      <section id="characters-screen" class="screen characters-screen" hidden>
+        <div class="selection-top">
+          <div class="selection-poster image-placeholder">
+            <img src="assets/images/selection.webp" alt="Иллюстрация отеля" />
+            <span class="placeholder-label"
+              >Красивая приветственная картинка</span
+            >
+          </div>
+
+          <aside class="selection-side">
+            <h2>ТУТОРИАЛ</h2>
+
+            <div class="tutorial-image image-placeholder">
+              <img
+                src="assets/images/tutorial.webp"
+                alt="Иллюстрация туториала"
+              />
+              <span class="placeholder-label">Место для картинки</span>
+            </div>
+
+            <p class="tutorial-text">
+              Здесь будет короткое описание правил игры.
+            </p>
+
+            <button id="begin-game-button" class="big-button">
+              Начало игры
+            </button>
+          </aside>
+        </div>
+
+        <div class="character-heading">ВЫБЕРИТЕ ПЕРСОНАЖА</div>
+
+        <div id="character-grid" class="character-grid">
+          <!-- Заглушки персонажей. Добавь свои изображения в assets/images/ -->
+          <button class="character-card" data-character="character1">
+            <img src="assets/images/character1.webp" alt="Персонаж 1" />
+            <span>Персонаж 1</span>
+          </button>
+
+          <button class="character-card" data-character="character2">
+            <img src="assets/images/character2.webp" alt="Персонаж 2" />
+            <span>Персонаж 2</span>
+          </button>
+
+          <button class="character-card" data-character="character3">
+            <img src="assets/images/character3.webp" alt="Персонаж 3" />
+            <span>Персонаж 3</span>
+          </button>
+
+          <button class="character-card" data-character="character4">
+            <img src="assets/images/character4.webp" alt="Персонаж 4" />
+            <span>Персонаж 4</span>
+          </button>
+
+          <button class="character-card" data-character="character5">
+            <img src="assets/images/character5.webp" alt="Персонаж 5" />
+            <span>Персонаж 5</span>
+          </button>
+
+          <button class="character-card" data-character="character6">
+            <img src="assets/images/character6.webp" alt="Персонаж 6" />
+            <span>Персонаж 6</span>
+          </button>
+
+          <button class="character-card" data-character="character7">
+            <img src="assets/images/character7.webp" alt="Персонаж 7" />
+            <span>Персонаж 7</span>
+          </button>
+
+          <button class="character-card" data-character="character8">
+            <img src="assets/images/character8.webp" alt="Персонаж 8" />
+            <span>Персонаж 8</span>
+          </button>
+        </div>
+
+        <p id="selected-character-label" class="selected-label">
+          Персонаж не выбран
+        </p>
+      </section>
+
+      <!-- ОБЫЧНЫЙ ИГРОВОЙ ЭКРАН / ОБЪЯВЛЕНИЕ ФАЗЫ -->
+      <section id="phase-screen" class="screen phase-screen" hidden>
+        <div class="night-number" id="phase-number">НОЧЬ 1</div>
+
+        <div class="phase-content">
+          <div id="phase-message" class="phase-message">
+            Сейчас начинается игра
+          </div>
+        </div>
+      </section>
+
+      <!-- ЭКРАН НОЧИ: ПЕРСОНАЖ + ПЕРЕПИСКА -->
+      <section id="night-screen" class="screen night-screen" hidden>
+        <div class="night-number" id="night-number">НОЧЬ 1</div>
+
+        <div class="night-layout">
+          <div class="full-character image-placeholder">
+            <img
+              id="night-character-image"
+              src="assets/images/character1-full.webp"
+              alt="Ваш персонаж"
+            />
+            <span class="placeholder-label">Персонаж в полный рост</span>
+          </div>
+
+          <div class="chat-panel">
+            <div class="chat-header">ПЕРЕПИСКА</div>
+
+            <div id="chat-messages" class="chat-messages">
+              <p class="chat-empty">Здесь пока нет сообщений</p>
+            </div>
+
+            <form id="chat-form" class="chat-form">
+              <input
+                id="chat-input"
+                maxlength="300"
+                placeholder="Написать сообщение..."
+              />
+              <button type="submit">➤</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ОШИБКИ -->
+      <div id="error-message" class="error-message" hidden></div>
+    </main>
   </body>
 </html>
-<!-- тест1111 -->
