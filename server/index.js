@@ -111,6 +111,7 @@ io.on("connection", (socket) => {
     console.log(`Игра в комнате ${room.code} началась`);
   });
 
+  socket.on("select_character", gameEvent(flow.onSelectCharacter));
   socket.on("pick_question", gameEvent(flow.onPickQuestion));
   socket.on("answer", gameEvent(flow.onAnswer));
   socket.on("bar_pick", gameEvent(flow.onBarPick));

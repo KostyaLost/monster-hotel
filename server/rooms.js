@@ -20,7 +20,8 @@ function createRoom(hostId, nick) {
 }
 
 function newPlayer(id, nick) {
-  return { id, nick, alive: true, connected: true, lastChatAt: 0 };
+  // avatar — выбранный персонаж (только внешний вид, с видом монстра не связан)
+  return { id, nick, alive: true, connected: true, lastChatAt: 0, avatar: null };
 }
 
 // Все поля, которые нужны во время игры.
@@ -103,7 +104,7 @@ function publicState(room) {
     hostId: room.hostId,
     phase: room.phase,
     round: room.round,
-    players: room.players.map((p) => ({ id: p.id, nick: p.nick, alive: p.alive })),
+    players: room.players.map((p) => ({ id: p.id, nick: p.nick, alive: p.alive, avatar: p.avatar })),
   };
 }
 

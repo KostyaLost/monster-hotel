@@ -250,7 +250,11 @@ function render(p) {
 
   if (p.phase === "lobby" || !p.phase) {
     const list = el("ul", null, "list");
-    (p.room ? p.room.players : []).forEach((x) => list.appendChild(el("li", x.nick)));
+    (p.room ? p.room.players : []).forEach((x) => list.appendChild(el("li", x.nick + (x.avatar ? ` · ${x.avatar}` : ""))));
+    const chooser = el("div", null, "row");
+    ["character1", "character2", "character3", "character4"].forEach((c) =>
+      chooser.appendChild(btn(c, () => p.socket.emit("select_character", { characterId: c }), "ghost")));
+    r.appendChild(box("Выбор персонажа (аватар)", chooser));
     r.appendChild(box("Игроки в комнате", list));
   }
 

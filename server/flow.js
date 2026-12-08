@@ -35,6 +35,19 @@ function createFlow(io, data) {
   const dateOf = (room, id) => room.dates.find((d) => d.a === id || d.b === id);
   const partnerOf = (date, id) => (date.a === id ? date.b : date.a);
 
+  // ---------- Н10. Выбор персонажа (аватар) ----------
+
+  // Только внешний вид: с видом монстра никак не связан, вид раздаётся тайно в startGame.
+  // Разрешено в лобби и пока все читают карточки — чтобы успели те, кто выбирает после хоста.
+  function onSelectCharacter(room, playerId, { characterId } = {}) {
+    if (room.phase !== "lobby" && room.phase !== "roles") return;
+    if (typeof characterId !== "string" || !/^[\w-]{1,30}$/.test(characterId)) return;
+    const p = player(room, playerId);
+    if (!p) return;
+    p.avatar = characterId;
+    broadcastRoom(room);
+  }
+
   // ---------- Н2. Смена фаз ----------
 
   // Единственное место, где ставится таймер фазы
@@ -402,6 +415,7 @@ function createFlow(io, data) {
 
   return {
     startGame,
+    onSelectCharacter,
     onPickQuestion,
     onAnswer,
     onBarPick,

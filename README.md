@@ -67,8 +67,9 @@ scripts/      — проверки (check-logic.js, bot-game.js)
 
 | Клиент → сервер | Сервер → клиент | Кому |
 | --- | --- | --- |
-| `create_room {nick}`, `join_room {code, nick}` | `room_update {code, hostId, phase, round, players: [{id, nick, alive}]}` | всей комнате |
+| `create_room {nick}`, `join_room {code, nick}` | `room_update {code, hostId, phase, round, players: [{id, nick, alive, avatar}]}` | всей комнате |
 | — | `error_msg "текст"` | одному |
+| `select_character {characterId}` (в лобби и в фазе `roles`; только внешний вид) | `room_update`, у игрока поле `avatar` | всей комнате |
 | `start_game` (хост, в лобби или после финала) | `your_card {role: "monster", monster}` или `{role: "hunter", cover}` | лично |
 | — | `phase {name, seconds, round}` | всей комнате |
 | — | `round_start {round, theme, word}` или `{round, themeOptions: [3 названия]}` | лично |
