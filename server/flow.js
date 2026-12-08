@@ -1,16 +1,15 @@
 // Ход игры: фазы, таймеры и реакции на действия игроков.
 // Здесь вызываются чистые функции из game.js, а результат рассылается через io.
 // index.js только принимает события Socket.IO и передаёт их сюда.
-//
-// ВЕРСИЯ ДЛЯ ЭТАПА Н4+Н5: + пары, бар и ход свидания.
-// После свиданий пока сразу следующий раунд (улики, церемония и ночь — неделя 2).
 
 const config = require("./config");
 const rooms = require("./rooms");
 const g = require("./game");
 
 function createFlow(io, data) {
-  const { monsters, themes, questions } = data;
+  const { monsters, categories, themes, questions } = data;
+  const categoriesById = Object.fromEntries(categories.map((c) => [c.id, c]));
+  const monstersById = Object.fromEntries(monsters.map((m) => [m.id, m]));
   const bannedList = g.buildBannedList(themes);
 
   // ---------- Помощники ----------
@@ -18,6 +17,10 @@ function createFlow(io, data) {
   const player = (room, id) => room.players.find((p) => p.id === id);
   const nickOf = (room, id) => (player(room, id) || {}).nick;
   const alivePlayers = (room) => room.players.filter((p) => p.alive);
+  const isAlive = (room, id) => {
+    const p = player(room, id);
+    return Boolean(p && p.alive);
+  };
   const toRoom = (room, event, payload) => io.to(room.code).emit(event, payload);
   const toPlayer = (id, event, payload) => io.to(id).emit(event, payload);
   const broadcastRoom = (room) => toRoom(room, "room_update", rooms.publicState(room));
@@ -31,7 +34,6 @@ function createFlow(io, data) {
   // Свидание, в котором участвует игрок
   const dateOf = (room, id) => room.dates.find((d) => d.a === id || d.b === id);
   const partnerOf = (date, id) => (date.a === id ? date.b : date.a);
-
 
   // ---------- Н2. Смена фаз ----------
 
@@ -49,11 +51,20 @@ function createFlow(io, data) {
       case "roles":
         return startRound(room);
       case "dates":
-        // Неделя 2: здесь будет startClues(room). Пока сразу следующий раунд.
-        room.dates.forEach((d) => clearTimeout(d.timer));
+        return startClues(room);
+      case "clues":
+        return setPhase(room, "discussion", config.DISCUSSION_TIME);
+      case "discussion":
+        room.votes = new Map();
+        return setPhase(room, "vote", config.VOTE_TIME);
+      case "vote":
+        return finishVote(room);
+      case "night":
+        return finishNight(room);
+      case "morning":
         return startRound(room);
       default:
-        return;
+        return; // lobby и game_over — ничего не делаем
     }
   }
 
@@ -65,6 +76,7 @@ function createFlow(io, data) {
       return "На сервере нет тем или вопросов (data/themes.json, data/questions.json)";
     }
     rooms.resetGameState(room);
+    // Новая партия: убираем тех, кто отключился в прошлой, остальные снова живы
     room.players = room.players.filter((p) => p.connected);
     if (room.players.length < config.MIN_PLAYERS) return `Нужно минимум ${config.MIN_PLAYERS} игрока`;
     room.players.forEach((p) => (p.alive = true));
@@ -74,6 +86,7 @@ function createFlow(io, data) {
 
     setPhase(room, "roles", config.CARD_READ_TIME);
     broadcastRoom(room);
+    // Каждому — лично его карточку
     for (const p of room.players) toPlayer(p.id, "your_card", room.cards[p.id]);
     return null;
   }
@@ -223,25 +236,181 @@ function createFlow(io, data) {
     return true;
   }
 
+  // ---------- Н6. Улики ----------
 
-  // ---------- Конец игры ----------
+  function giveClue(room, toId, aboutId, source) {
+    const key = `${toId}:${aboutId}`;
+    const already = room.clueHistory[key] || [];
+    const { categoryId, text } = g.pickClue(g.monsterOf(room.cards[aboutId]), already, categoriesById);
+    if (categoryId) room.clueHistory[key] = [...already, categoryId];
+    toPlayer(toId, "clue", { aboutId, aboutNick: nickOf(room, aboutId), text, source });
+  }
+
+  function startClues(room) {
+    room.dates.forEach((d) => clearTimeout(d.timer));
+    for (const d of room.dates) {
+      if (isAlive(room, d.a) && isAlive(room, d.b)) {
+        giveClue(room, d.a, d.b, "date");
+        giveClue(room, d.b, d.a, "date");
+      }
+    }
+    setPhase(room, "clues", config.CLUE_TIME);
+  }
+
+  function onBarPick(room, playerId, { targetId } = {}) {
+    if (room.phase !== "dates" || room.barId !== playerId || room.barUsed) return;
+    if (targetId === playerId || !isAlive(room, targetId)) return;
+    room.barUsed = true;
+    giveClue(room, playerId, targetId, "bar");
+  }
+
+  // ---------- Н7. Церемония: чат и голосование ----------
+
+  function onChat(room, playerId, { text } = {}) {
+    if (room.phase !== "discussion" && room.phase !== "vote") return;
+    const p = player(room, playerId);
+    if (!p || !p.alive) return;
+
+    const now = Date.now();
+    if (now - p.lastChatAt < config.CHAT_COOLDOWN_MS) return;
+    const clean = cleanText(text, config.CHAT_MAX_LENGTH);
+    if (!clean) return;
+    if (blockIfBanned(room, playerId, clean)) return;
+
+    p.lastChatAt = now;
+    // Видят все в комнате, включая выбывших (они только читают)
+    toRoom(room, "chat_message", { fromId: playerId, nick: p.nick, text: clean });
+  }
+
+  function onVote(room, playerId, { targetId } = {}) {
+    if (room.phase !== "vote" || !isAlive(room, playerId)) return;
+    const valid = targetId === "skip" || (targetId !== playerId && isAlive(room, targetId));
+    if (!valid) return;
+
+    room.votes.set(playerId, targetId); // повторный голос заменяет прежний
+    const everyoneVoted = alivePlayers(room).every((p) => room.votes.has(p.id));
+    if (everyoneVoted) onPhaseEnd(room);
+  }
+
+  function finishVote(room) {
+    const aliveIds = alivePlayers(room).map((p) => p.id);
+    const evictedId = g.countVotes(room.votes, aliveIds);
+    const votes = aliveIds.map((id) => {
+      const to = room.votes.get(id);
+      return { from: id, to: !to || to === "skip" ? null : to };
+    });
+
+    if (evictedId) player(room, evictedId).alive = false;
+    toRoom(room, "vote_result", {
+      votes,
+      evictedId,
+      card: evictedId ? room.cards[evictedId] : null,
+    });
+    broadcastRoom(room);
+
+    if (finishIfWon(room)) return;
+    room.night = { targetId: null, monsterId: null, spyUsed: false };
+    setPhase(room, "night", config.NIGHT_TIME);
+  }
+
+  // ---------- Н8. Ночь и утро ----------
+
+  function onHunt(room, playerId, { targetId, monsterId } = {}) {
+    if (room.phase !== "night" || playerId !== room.hunterId || !isAlive(room, playerId)) return;
+    if (targetId === playerId || !isAlive(room, targetId) || !monstersById[monsterId]) return;
+    if (room.night.spyUsed) return; // за ночь — либо слежка, либо охота
+    // До конца ночи выбор можно поменять
+    room.night.targetId = targetId;
+    room.night.monsterId = monsterId;
+  }
+
+  function onSpy(room, playerId, { targetId } = {}) {
+    if (room.phase !== "night" || playerId !== room.hunterId || !isAlive(room, playerId)) return;
+    if (room.round % config.SPY_EVERY !== 0 || room.night.spyUsed) return;
+    if (room.night.targetId) return; // уже выбрал охоту — следить в эту ночь нельзя
+    if (targetId === playerId || !isAlive(room, targetId)) return;
+    room.night.spyUsed = true;
+    giveClue(room, playerId, targetId, "spy");
+  }
+
+  function finishNight(room) {
+    const { targetId, monsterId } = room.night;
+
+    if (targetId && isAlive(room, targetId)) {
+      const realMonster = g.monsterOf(room.cards[targetId]);
+      if (realMonster.id === monsterId) {
+        // Охотник угадал
+        player(room, targetId).alive = false;
+        toRoom(room, "morning", { caughtId: targetId, card: room.cards[targetId], attemptedId: null });
+      } else {
+        // Ошибся: все знают, к кому ломились, а жертва получает алиби
+        toRoom(room, "morning", { caughtId: null, card: null, attemptedId: targetId });
+        const candidates = alivePlayers(room).filter((p) => p.id !== targetId && p.id !== room.hunterId);
+        if (candidates.length > 0) {
+          const alibi = g.pickRandom(candidates);
+          toPlayer(targetId, "alibi", { playerId: alibi.id, nick: alibi.nick });
+        }
+      }
+    } else {
+      toRoom(room, "morning", { caughtId: null, card: null, attemptedId: null });
+    }
+
+    room.night = { targetId: null, monsterId: null, spyUsed: false };
+    broadcastRoom(room);
+    if (finishIfWon(room)) return;
+    setPhase(room, "morning", config.MORNING_TIME);
+  }
+
+  // ---------- Н9. Победа ----------
+
+  // Если кто-то победил — заканчивает игру и возвращает true
+  function finishIfWon(room) {
+    const result = g.checkWin(room.players, room.hunterId);
+    if (!result) return false;
+    endGame(room, result.winner, result.reason);
+    return true;
+  }
 
   function endGame(room, winner, reason) {
     clearTimeout(room.timer);
     room.dates.forEach((d) => clearTimeout(d.timer));
     room.phase = "game_over";
+
     const cards = {};
     for (const p of room.players) cards[p.id] = { nick: p.nick, ...room.cards[p.id] };
     toRoom(room, "phase", { name: "game_over", seconds: 0, round: room.round });
-    toRoom(room, "game_over", { winner, reason, hunterId: room.hunterId, cards, themes: room.themeHistory });
+    toRoom(room, "game_over", {
+      winner,
+      reason,
+      hunterId: room.hunterId,
+      cards,
+      themes: room.themeHistory,
+      filterLog: room.filterLog,
+    });
     broadcastRoom(room);
   }
 
+  // Игрок отключился во время игры (rooms.leaveRoom уже пометил его выбывшим)
   function onPlayerLeft(room) {
     broadcastRoom(room);
+    if (room.phase === "lobby" || room.phase === "game_over") return;
+    if (finishIfWon(room)) return;
+    // Если ушёл тот, кого ждали в голосовании, — проверяем, не все ли уже проголосовали
+    if (room.phase === "vote" && alivePlayers(room).every((p) => room.votes.has(p.id))) onPhaseEnd(room);
   }
 
-  return { startGame, onPickQuestion, onAnswer, onPlayerLeft, broadcastRoom };
+  return {
+    startGame,
+    onPickQuestion,
+    onAnswer,
+    onBarPick,
+    onChat,
+    onVote,
+    onHunt,
+    onSpy,
+    onPlayerLeft,
+    broadcastRoom,
+  };
 }
 
 module.exports = { createFlow };

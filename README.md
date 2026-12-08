@@ -16,17 +16,28 @@ npm run dev     # сервер, перезапускается сам при с�
 | играть вдвоём-втроём | `MIN_PLAYERS=2 npm run dev` | `$env:MIN_PLAYERS=2; npm run dev` |
 | все таймеры по 1–3 секунды | `FAST=1 npm run dev` | `$env:FAST=1; npm run dev` |
 
+## Проверки
+
+```bash
+npm run check          # логика: фильтр, голосование, победа, пары, данные в data/
+npm run bots           # 5 ботов проходят 3 партии от лобби до финала
+npm run bots -- 8 5    # 8 ботов, 5 партий
+```
+
+Перед каждым коммитом в `server/` или `data/` запускать обе.
+
 ## Структура
 
 ```
 server/
   index.js    — запуск сервера, /api/reference, приём событий Socket.IO
-  flow.js     — ход игры: фазы, таймеры, реакции на действия игроков (появится на этапе Н2)
+  flow.js     — ход игры: фазы, таймеры, реакции на действия игроков
   game.js     — чистая логика без сети: роли, темы, пары, улики, голоса, фильтр
   rooms.js    — комнаты: создание, вход, выход, публичное состояние
   config.js   — все таймеры и числа игры
 client/       — интерфейс
 data/         — монстры, категории, темы, вопросы
+scripts/      — проверки (check-logic.js, bot-game.js)
 ```
 
 ## Главное правило сервера
@@ -37,7 +48,7 @@ data/         — монстры, категории, темы, вопросы
 
 ```json
 // monsters.json
-{ "id": "vampire", "name": "Вампир", "categories": ["cannibals", "undead", "harm", "bloodsuckers", "cursed"], "sprite": "vampire.png" }
+{ "id": "vampire", "name": "Вампир", "categories": ["cannibals", "harm", "bloodsuckers", "cursed"], "sprite": "vampire.png" }
 // categories.json
 { "id": "bloodsuckers", "name": "Кровососы", "clues": ["На воротнике капля крови", "..."], "habit": "..." }
 // themes.json
@@ -46,13 +57,7 @@ data/         — монстры, категории, темы, вопросы
 { "id": "q1", "text": "Где ты провёл бы идеальную ночь?" }
 ```
 
-Категории (id одинаковые в `monsters.json` и `categories.json`): `cannibals`, `undead`, `spirits`, `water`, `vengeful`, `harm`, `bloodsuckers`, `flesh_eaters`, `life_drainers`, `seducers`, `cursed`, `ancient`, `beasts`, `invisible`, `pranksters`. Можно добавлять новые, если каждая встречается хотя бы у двух монстров.
-
-Правила для данных:
-- `sprite` — имя файла картинки монстра, сама картинка лежит в `client/assets/images/monsters/` (сервер раздаёт браузеру только папку `client/`).
-- Вопросы — объекты `{ "id", "text" }`. Строки без id сервер тоже примет, но id нужен, чтобы вопросы не повторялись на свидании.
-- Запретные слова (`banned`) — не короче 5 букв: короткие («лес», «бор», «бал») блокируют обычные слова вроде «лестница», «борщ», «балкон».
-- Личное слово темы (`words`) не должно начинаться так же, как запретное слово любой темы, иначе монстр не сможет его сказать.
+Категории: `cannibals`, `spirits`, `water`, `vengeful`, `demons`, `harm`, `bloodsuckers`, `flesh_eaters`, `life_drainers`, `seducers`, `cursed`, `ancient`, `beasts`, `invisible`, `pranksters`, `deals`.
 
 `GET /api/reference` → `{ monsters, categories }` — публичная справка для клиента.
 
@@ -75,7 +80,7 @@ data/         — монстры, категории, темы, вопросы
 | `bar_pick {targetId}` | `clue {aboutId, aboutNick, text, source}` | лично |
 | `chat {text}` (до 150 символов, раз в 3 с) | `chat_message {fromId, nick, text}` | всей комнате, пишут только живые |
 | `vote {targetId \| "skip"}` | `vote_result {votes: [{from, to}], evictedId, card}` | всей комнате |
-| `hunt {targetId, monsterId}`, `spy {targetId}` (чётные раунды) | `morning {caughtId, card, attemptedId}` | всей комнате |
+| `hunt {targetId, monsterId}` или `spy {targetId}` (слежка — только в чётные раунды и вместо охоты) | `morning {caughtId, card, attemptedId}` | всей комнате |
 | — | `alibi {playerId, nick}` | лично жертве неудачной охоты |
 | — | `game_over {winner, reason, hunterId, cards, themes, filterLog}` | всей комнате |
 

@@ -1,14 +1,19 @@
 {
   "name": "monster-hotel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Отель свиданий для монстров — мультиплеерная веб-игра",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
+    "dev": "node --watch server/index.js",
+    "check": "node scripts/check-logic.js",
+    "bots": "node scripts/bot-game.js"
   },
   "dependencies": {
     "express": "^4.21.0",
     "socket.io": "^4.8.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.0"
   }
 }
