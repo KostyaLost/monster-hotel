@@ -346,7 +346,8 @@ function createFlow(io, data) {
         // Ошибся: все знают, к кому ломились, а жертва получает алиби
         toRoom(room, "morning", { caughtId: null, card: null, attemptedId: targetId });
         const candidates = alivePlayers(room).filter((p) => p.id !== targetId && p.id !== room.hunterId);
-        if (candidates.length > 0) {
+        // При малом числе игроков алиби не даём: оно сразу выдало бы охотника
+        if (alivePlayers(room).length >= config.ALIBI_MIN_ALIVE && candidates.length > 0) {
           const alibi = g.pickRandom(candidates);
           toPlayer(targetId, "alibi", { playerId: alibi.id, nick: alibi.nick });
         }

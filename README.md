@@ -81,7 +81,7 @@ scripts/      — проверки (check-logic.js, bot-game.js)
 | `chat {text}` (до 150 символов, раз в 3 с) | `chat_message {fromId, nick, text}` | всей комнате, пишут только живые |
 | `vote {targetId \| "skip"}` | `vote_result {votes: [{from, to}], evictedId, card}` | всей комнате |
 | `hunt {targetId, monsterId}` или `spy {targetId}` (слежка — только в чётные раунды и вместо охоты) | `morning {caughtId, card, attemptedId}` | всей комнате |
-| — | `alibi {playerId, nick}` | лично жертве неудачной охоты |
+| — | `alibi {playerId, nick}` | лично жертве неудачной охоты, только если живых ≥ 5 (`ALIBI_MIN_ALIVE` в config.js) |
 | — | `game_over {winner, reason, hunterId, cards, themes, filterLog}` | всей комнате |
 
 `source` у улики: `"date"`, `"bar"`, `"spy"`. `winner`: `"monsters"` или `"hunter"`. В `vote_result` поле `to` равно `null`, если игрок пропустил голосование. В `game_over.cards` у каждого игрока есть `nick`.
