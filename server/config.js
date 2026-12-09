@@ -23,12 +23,12 @@ module.exports = {
   QUESTION_PICK_TIME: FAST ? 1 : 15,
   ANSWER_TIME: FAST ? 1 : 30,
   CLUE_TIME: FAST ? 1 : 15,
-  DISCUSSION_TIME: FAST ? 1 : 90,
+  DISCUSSION_TIME: FAST ? 1 : 45,
   VOTE_TIME: FAST ? 2 : 30,
   NIGHT_TIME: FAST ? 2 : 30,
   MORNING_TIME: FAST ? 1 : 10,
 
-  DATE_TURNS: 4, // ходов на свидании (по 2 вопроса на каждого)
+  DATE_TURNS: 2, // ходов на свидании (по 2 вопроса на каждого)
 
   // Раунды до «рассвета» (тогда побеждает охотник)
   MAX_ROUNDS_SMALL: 4, // для 4–5 игроков
@@ -39,9 +39,9 @@ module.exports = {
 
   // Алиби после неудачной охоты — только если живых игроков не меньше этого числа.
   // При 4 живых алиби сразу выдаёт охотника: у жертвы остаётся один подозреваемый.
-  ALIBI_MIN_ALIVE: 5,
+  ALIBI_MIN_ALIVE: 6,
 
-  ANSWER_MAX_LENGTH: 100,
+  ANSWER_MAX_LENGTH: 200,
   CHAT_MAX_LENGTH: 150,
-  CHAT_COOLDOWN_MS: FAST ? 0 : 3000,
+  CHAT_COOLDOWN_MS: FAST ? 0 : 1000,
 };
