@@ -1,12 +1,12 @@
 [
-  { "id": "vampire",     "name": "Вампир",     "categories": ["cannibals","undead", "harm", "bloodsuckers", "cursed", "invisible"], "sprite": "images/vampire.png" },
-  { "id": "ghoul",       "name": "Упырь",      "categories": ["cannibals","undead", "harm", "bloodsuckers", "flesh_eaters"], "sprite": "images/ghoul.png" },
-  { "id": "zombie",      "name": "Зомби",      "categories": ["cannibals","undead", "harm","water", "flesh_eaters"], "sprite": "images/zombie.png" },
-  { "id": "mummy",       "name": "Мумия",      "categories": ["cursed","undead", "ancient","cannibals"], "sprite": "images/mummy.png" },
-  { "id": "werewolf",    "name": "Оборотень",  "categories": ["cursed","harm", "beasts", "flesh_eaters"], "sprite": "images/werewolf.png" },
-  { "id": "banshee",     "name": "Банши",      "categories": ["spirits","undead", "harm","vengeful", "life_drainers"], "sprite": "images/banshee.png" },
-  { "id": "siren",       "name": "Сирена",     "categories": ["water", "harm","pranksters", "seducers"], "sprite": "images/siren.png" },
-  { "id": "succubus",    "name": "Суккуб",     "categories": ["harm", "bloodsuckers", "life_drainers", "seducers"], "sprite": "images/succubus.png" },
-  { "id": "poltergeist", "name": "Полтергейст","categories": ["spirits","undead", "harm", "pranksters", "invisible"], "sprite": "images/poltergeist.png" },
-  { "id": "gorgon",      "name": "Горгона",    "categories": ["vengeful", "cursed", "ancient", "beasts"], "sprite": "images/gordon.png" }
+  { "id": "vampire",     "name": "Вампир",     "categories": ["cannibals","undead", "harm", "bloodsuckers", "cursed", "invisible"], "sprite": "vampire.png" },
+  { "id": "ghoul",       "name": "Упырь",      "categories": ["cannibals","undead", "harm", "bloodsuckers", "flesh_eaters"], "sprite": "ghoul.png" },
+  { "id": "zombie",      "name": "Зомби",      "categories": ["cannibals","undead", "harm","water", "flesh_eaters"], "sprite": "zombie.png" },
+  { "id": "mummy",       "name": "Мумия",      "categories": ["cursed","undead", "ancient","cannibals"], "sprite": "mummy.png" },
+  { "id": "werewolf",    "name": "Оборотень",  "categories": ["cursed","harm", "beasts", "flesh_eaters"], "sprite": "werewolf.png" },
+  { "id": "banshee",     "name": "Банши",      "categories": ["spirits","undead", "harm","vengeful", "life_drainers"], "sprite": "banshee.png" },
+  { "id": "siren",       "name": "Сирена",     "categories": ["water", "harm","pranksters", "seducers"], "sprite": "siren.png" },
+  { "id": "succubus",    "name": "Суккуб",     "categories": ["harm", "bloodsuckers", "life_drainers", "seducers"], "sprite": "succubus.png" },
+  { "id": "poltergeist", "name": "Полтергейст","categories": ["spirits","undead", "harm", "pranksters", "invisible"], "sprite": "poltergeist.png" },
+  { "id": "gorgon",      "name": "Горгона",    "categories": ["vengeful", "cursed", "ancient", "beasts"], "sprite": "gorgon.png" }
 ] 
