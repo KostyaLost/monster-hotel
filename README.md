@@ -63,7 +63,7 @@ scripts/      — проверки (check-logic.js, bot-game.js)
 
 ## События Socket.IO
 
-Фазы: `lobby → roles → dates → clues → discussion → vote → night → morning → (dates…) → game_over`.
+Фазы: `lobby → starting (отсчёт 5 с) → roles → dates → clues → discussion → vote → night → morning → (dates…) → game_over`.
 
 | Клиент → сервер | Сервер → клиент | Кому |
 | --- | --- | --- |

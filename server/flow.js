@@ -40,7 +40,7 @@ function createFlow(io, data) {
   // Только внешний вид: с видом монстра никак не связан, вид раздаётся тайно в startGame.
   // Разрешено в лобби и пока все читают карточки — чтобы успели те, кто выбирает после хоста.
   function onSelectCharacter(room, playerId, { characterId } = {}) {
-    if (room.phase !== "lobby" && room.phase !== "roles") return;
+        if (!["lobby", "starting", "roles"].includes(room.phase)) return;
     if (typeof characterId !== "string" || !/^[\w-]{1,30}$/.test(characterId)) return;
     const p = player(room, playerId);
     if (!p) return;
@@ -61,6 +61,8 @@ function createFlow(io, data) {
   // Что делать, когда фаза закончилась (по таймеру или досрочно)
   function onPhaseEnd(room) {
     switch (room.phase) {
+      case "starting":
+        return dealCards(room);
       case "roles":
         return startRound(room);
       case "dates":
@@ -92,16 +94,25 @@ function createFlow(io, data) {
     // Новая партия: убираем тех, кто отключился в прошлой, остальные снова живы
     room.players = room.players.filter((p) => p.connected);
     if (room.players.length < config.MIN_PLAYERS) return `Нужно минимум ${config.MIN_PLAYERS} игрока`;
-    room.players.forEach((p) => (p.alive = true));
+        room.players.forEach((p) => (p.alive = true));
+
+    // Сначала отсчёт, карточки — после него (dealCards)
+    setPhase(room, "starting", config.START_COUNTDOWN);
+    broadcastRoom(room);
+    return null;
+  }
+
+  // Раздача ролей после отсчёта
+  function dealCards(room) {
+    // Кто ушёл во время отсчёта — в игру не попадает
+    room.players = room.players.filter((p) => p.connected);
     room.cards = g.assignRoles(room.players, monsters);
     room.hunterId = Object.keys(room.cards).find((id) => room.cards[id].role === "hunter");
     room.maxRounds = g.maxRoundsFor(room.players.length, config);
 
     setPhase(room, "roles", config.CARD_READ_TIME);
-    broadcastRoom(room);
     // Каждому — лично его карточку
     for (const p of room.players) toPlayer(p.id, "your_card", room.cards[p.id]);
-    return null;
   }
 
   // ---------- Н3. Раунд и тема вечера ----------
@@ -408,6 +419,17 @@ function createFlow(io, data) {
   function onPlayerLeft(room) {
     broadcastRoom(room);
     if (room.phase === "lobby" || room.phase === "game_over") return;
+        // Во время отсчёта ролей ещё нет — победу не проверяем, а если игроков стало мало, отменяем старт
+    if (room.phase === "starting") {
+      if (room.players.filter((p) => p.connected).length < config.MIN_PLAYERS) {
+        clearTimeout(room.timer);
+        room.players = room.players.filter((p) => p.connected);
+        room.phase = "lobby";
+        toRoom(room, "phase", { name: "lobby", seconds: 0, round: 0 });
+        broadcastRoom(room);
+      }
+      return;
+    }
     if (finishIfWon(room)) return;
     // Если ушёл тот, кого ждали в голосовании, — проверяем, не все ли уже проголосовали
     if (room.phase === "vote" && alivePlayers(room).every((p) => room.votes.has(p.id))) onPhaseEnd(room);
