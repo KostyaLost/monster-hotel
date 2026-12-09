@@ -1,164 +1,194 @@
+
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Отель свиданий для монстров</title>
-    <link rel="stylesheet" href="style.css" />
-    <script src="/socket.io/socket.io.js"></script>
-    <script defer src="main.js"></script>
-  </head>
-  <body>
-    <main class="app">
-      <!-- ГЛАВНЫЙ ЭКРАН -->
-      <section id="welcome-screen" class="screen welcome-screen">
-        <div class="welcome-image image-placeholder">
-          <img
-            src="assets/images/welcome.webp"
-            alt="Приветственная иллюстрация"
-          />
-          <span class="placeholder-label">Приветственная картинка</span>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Отель свиданий для монстров</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"></script>
+  <script defer src="main.js"></script>
+</head>
+<body>
+<main class="app">
+
+  <section id="welcome-screen" class="screen welcome-screen">
+    <div class="welcome-image image-placeholder">
+      <img src="assets/images/welcome.png" alt="Отель">
+      <span class="placeholder-label">Отель свиданий для монстров</span>
+    </div>
+    <div class="welcome-info">
+      <div class="game-title">
+        <span class="title-small">Добро пожаловать в</span>
+        <h1>ОТЕЛЬ<br>СВИДАНИЙ<br>ДЛЯ МОНСТРОВ</h1>
+      </div>
+      <button id="enter-button" class="big-button">Войти в отель</button>
+    </div>
+  </section>
+
+  <section id="login-screen" class="screen login-screen" hidden>
+    <div class="login-box">
+      <h2>ЗАСЕЛЕНИЕ</h2>
+      <label for="nick-input">Ваше имя</label>
+      <input id="nick-input" maxlength="12" placeholder="Введите ник">
+      <button id="create-room-button" class="big-button">Создать комнату</button>
+      <div class="or-line">ИЛИ</div>
+      <label for="code-input">Код комнаты</label>
+      <input id="code-input" maxlength="4" placeholder="ABCD">
+      <button id="join-room-button" class="big-button">Войти по коду</button>
+      <button class="back-button" data-screen="welcome-screen">Назад</button>
+    </div>
+  </section>
+
+  <section id="lobby-screen" class="screen lobby-screen" hidden>
+    <div class="lobby-box">
+      <h2>КОМНАТА ОЖИДАНИЯ</h2>
+      <div class="room-code">
+        <span>Код комнаты:</span>
+        <strong id="room-code">----</strong>
+        <button id="copy-code-button">Копировать код</button>
+      </div>
+      <p id="player-count" class="player-count">Игроков: 0 из 4–8</p>
+      <h3>Гости отеля</h3>
+      <div id="player-list" class="player-list"></div>
+      <button id="start-game-button" class="big-button">Начать игру</button>
+      <button id="leave-button" class="back-button">Выйти</button>
+    </div>
+  </section>
+
+  <section id="characters-screen" class="screen characters-screen" hidden>
+    <div class="character-heading">ВАШ ПЕРСОНАЖ</div>
+    <div id="character-grid" class="character-grid"></div>
+    <p id="selected-character-label" class="selected-label">Карточка загружается...</p>
+    <div id="role-details" class="role-details"></div>
+    <button id="character-continue" class="big-button" hidden>Продолжить</button>
+  </section>
+
+  <section id="phase-screen" class="screen phase-screen" hidden>
+    <div class="phase-top">
+      <div id="phase-number" class="night-number">РАУНД 1</div>
+      <div id="timer" class="timer" hidden>00:00</div>
+    </div>
+    <div id="round-banner" class="round-banner" hidden></div>
+    <div class="phase-content">
+      <div id="phase-message" class="phase-message">Игра начинается</div>
+    </div>
+    <div id="phase-actions" class="phase-actions"></div>
+    <div class="utility-actions">
+      <button id="notebook-button" class="small-button">Блокнот</button>
+      <button id="reference-button" class="small-button">Справочник</button>
+    </div>
+    <div id="phase-chat" class="chat-panel">
+      <div class="chat-header">ОБЩИЙ ЧАТ</div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" maxlength="150" placeholder="Сообщение...">
+        <button type="submit">➤</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="date-screen" class="screen game-screen" hidden>
+    <div class="phase-top">
+      <div id="date-round" class="night-number">СВИДАНИЕ</div>
+      <div id="date-timer" class="timer" hidden></div>
+    </div>
+    <div class="game-panel">
+      <h2 id="date-title">Ваш столик</h2>
+      <p id="date-partner"></p>
+      <div id="date-feed" class="feed"></div>
+      <div id="question-options" class="option-list"></div>
+      <form id="answer-form" class="answer-form" hidden>
+        <textarea id="answer-input" maxlength="100" placeholder="Ваш ответ..."></textarea>
+        <div class="answer-footer">
+          <span id="answer-counter">0 / 100</span>
+          <button type="submit" class="small-button">Ответить</button>
         </div>
+      </form>
+      <div id="blocked-message" class="blocked-message" hidden>Бармен закашлялся и не расслышал.</div>
+    </div>
+  </section>
 
-        <div class="welcome-info">
-          <div class="game-title">
-            <span class="title-small">Добро пожаловать в</span>
-            <h1>ОТЕЛЬ<br />СВИДАНИЙ<br />ДЛЯ МОНСТРОВ</h1>
-          </div>
+  <section id="bar-screen" class="screen game-screen" hidden>
+    <div class="night-number">БАР ОТЕЛЯ</div>
+    <div class="game-panel">
+      <h2>С кем поговорить?</h2>
+      <div id="bar-players" class="option-list"></div>
+    </div>
+  </section>
 
-          <button id="enter-button" class="big-button">Войти в отель</button>
-        </div>
-      </section>
+  <section id="clue-screen" class="screen game-screen" hidden>
+    <div class="night-number">НОВАЯ УЛИКА</div>
+    <div class="game-panel">
+      <div id="clue-card" class="clue-card"></div>
+      <button id="clue-continue" class="big-button">Продолжить</button>
+    </div>
+  </section>
 
-      <!-- ВХОД В КОМНАТУ -->
-      <section id="login-screen" class="screen login-screen" hidden>
-        <div class="login-box">
-          <h2>ЗАСЕЛЕНИЕ</h2>
+  <section id="vote-screen" class="screen game-screen" hidden>
+    <div class="night-number">ЦЕРЕМОНИЯ ГОЛОСОВАНИЯ</div>
+    <div class="game-panel">
+      <h2>Кого выселить?</h2>
+      <div id="vote-players" class="option-list"></div>
+      <button id="skip-vote" class="small-button">Пропустить</button>
+      <div id="vote-results" class="feed"></div>
+    </div>
+  </section>
 
-          <label for="nick-input">Ваше имя</label>
-          <input id="nick-input" maxlength="12" placeholder="Введите ник" />
+  <section id="night-screen" class="screen game-screen" hidden>
+    <div class="night-number" id="night-number">ОТЕЛЬ СПИТ</div>
+    <div class="game-panel">
+      <p id="night-message">Отель погрузился в сон.</p>
+      <div id="night-actions" class="option-list"></div>
+    </div>
+  </section>
 
-          <button id="create-room-button" class="big-button">
-            Создать комнату
-          </button>
+  <section id="morning-screen" class="screen game-screen" hidden>
+    <div class="night-number">НАСТУПИЛО УТРО</div>
+    <div class="game-panel">
+      <div id="morning-message" class="phase-message"></div>
+      <button id="morning-continue" class="big-button">Продолжить</button>
+    </div>
+  </section>
 
-          <div class="or-line">ИЛИ</div>
+  <section id="ghost-screen" class="screen game-screen" hidden>
+    <div class="game-panel ghost-panel">
+      <h2>ТЫ ПРИЗРАК ОТЕЛЯ</h2>
+      <p>Ты выбыл из игры. Теперь можешь наблюдать за происходящим.</p>
+      <div id="ghost-content"></div>
+    </div>
+  </section>
 
-          <label for="code-input">Код комнаты</label>
-          <input id="code-input" maxlength="4" placeholder="ABCD" />
+  <section id="game-over-screen" class="screen game-screen" hidden>
+    <div class="game-panel">
+      <h1>ИГРА ОКОНЧЕНА</h1>
+      <div id="game-over-result"></div>
+      <h2>Карточки игроков</h2>
+      <div id="all-cards" class="player-list"></div>
+      <button id="play-again-button" class="big-button">Снова в лобби</button>
+    </div>
+  </section>
 
-          <button id="join-room-button" class="big-button">
-            Войти по коду
-          </button>
+  <div id="notebook-modal" class="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close" data-close="notebook-modal">×</button>
+      <h2>БЛОКНОТ</h2>
+      <div id="notebook-content"></div>
+    </div>
+  </div>
 
-          <button class="back-button" data-screen="welcome-screen">
-            Назад
-          </button>
-        </div>
-      </section>
+  <div id="reference-modal" class="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close" data-close="reference-modal">×</button>
+      <h2>СПРАВОЧНИК</h2>
+      <div id="reference-content"></div>
+    </div>
+  </div>
 
-      <!-- ЛОББИ -->
-      <section id="lobby-screen" class="screen lobby-screen" hidden>
-        <div class="lobby-box">
-          <h2>КОМНАТА ОЖИДАНИЯ</h2>
-
-          <div class="room-code">
-            Код комнаты:
-            <strong id="room-code">----</strong>
-            <button id="copy-code-button">Копировать</button>
-          </div>
-
-          <h3>Гости отеля</h3>
-          <div id="player-list" class="player-list"></div>
-
-          <button id="start-game-button" class="big-button">Начать игру</button>
-
-          <button id="leave-button" class="back-button">Выйти</button>
-        </div>
-      </section>
-
-      <!-- КАРТОЧКА ИГРОКА -->
-      <section id="characters-screen" class="screen characters-screen" hidden>
-        <div class="selection-top">
-          <div class="selection-poster image-placeholder">
-            <img src="assets/images/selection.webp" alt="Иллюстрация отеля" />
-            <span class="placeholder-label"
-              >Красивая приветственная картинка</span
-            >
-          </div>
-
-          <aside class="selection-side">
-            <h2>ТУТОРИАЛ</h2>
-
-            <div class="tutorial-image image-placeholder">
-              <img
-                src="assets/images/tutorial.webp"
-                alt="Иллюстрация туториала"
-              />
-              <span class="placeholder-label">Место для картинки</span>
-            </div>
-
-            <p class="tutorial-text">
-              Здесь будет короткое описание правил игры.
-            </p>
-          </aside>
-        </div>
-
-        <div class="character-heading">ВАШ ПЕРСОНАЖ</div>
-
-        <div id="character-grid" class="character-grid"></div>
-
-        <p id="selected-character-label" class="selected-label">
-          Карточка загружается...
-        </p>
-      </section>
-
-      <!-- ОБЫЧНЫЙ ИГРОВОЙ ЭКРАН / ОБЪЯВЛЕНИЕ ФАЗЫ -->
-      <section id="phase-screen" class="screen phase-screen" hidden>
-        <div class="night-number" id="phase-number">НОЧЬ 1</div>
-
-        <div class="phase-content">
-          <div id="phase-message" class="phase-message">
-            Сейчас начинается игра
-          </div>
-        </div>
-      </section>
-
-      <!-- ЭКРАН НОЧИ: ПЕРСОНАЖ + ПЕРЕПИСКА -->
-      <section id="night-screen" class="screen night-screen" hidden>
-        <div class="night-number" id="night-number">НОЧЬ 1</div>
-
-        <div class="night-layout">
-          <div class="full-character image-placeholder">
-            <img
-              id="night-character-image"
-              src="assets/images/character1-full.webp"
-              alt="Ваш персонаж"
-            />
-            <span class="placeholder-label">Персонаж в полный рост</span>
-          </div>
-
-          <div class="chat-panel">
-            <div class="chat-header">ПЕРЕПИСКА</div>
-
-            <div id="chat-messages" class="chat-messages">
-              <p class="chat-empty">Здесь пока нет сообщений</p>
-            </div>
-
-            <form id="chat-form" class="chat-form">
-              <input
-                id="chat-input"
-                maxlength="300"
-                placeholder="Написать сообщение..."
-              />
-              <button type="submit">➤</button>
-            </form>
-          </div>
-        </div>
-      </section>
-
-      <!-- ОШИБКИ -->
-      <div id="error-message" class="error-message" hidden></div>
-    </main>
-  </body>
+  <div id="error-message" class="error-message" hidden></div>
+</main>
+</body>
 </html>
