@@ -250,7 +250,11 @@ function render(p) {
 
   if (p.phase === "lobby" || !p.phase) {
     const list = el("ul", null, "list");
-    (p.room ? p.room.players : []).forEach((x) => list.appendChild(el("li", x.nick)));
+    (p.room ? p.room.players : []).forEach((x) => list.appendChild(el("li", x.nick + (x.avatar ? ` · ${x.avatar}` : ""))));
+    const chooser = el("div", null, "row");
+    ["character1", "character2", "character3", "character4"].forEach((c) =>
+      chooser.appendChild(btn(c, () => p.socket.emit("select_character", { characterId: c }), "ghost")));
+    r.appendChild(box("Выбор персонажа (аватар)", chooser));
     r.appendChild(box("Игроки в комнате", list));
   }
 
@@ -324,17 +328,20 @@ function render(p) {
       tSel.onchange = () => (p.night.target = tSel.value);
       mSel.onchange = () => (p.night.monster = mSel.value);
       const huntBtn = btn(p.night.sent ? "Выбор отправлен ✔" : "Охотиться", () => {
-        if (!p.night.target || !p.night.monster) return;
+        if (!p.night.target || !p.night.monster || p.night.spied) return;
         p.socket.emit("hunt", { targetId: p.night.target, monsterId: p.night.monster });
         p.night.sent = true; render(p);
       });
       const kids = [el("div", null, "row"), el("div", null, "row")];
+      huntBtn.disabled = p.night.spied;
       kids[0].append(tSel, mSel, huntBtn);
       if (p.round % 2 === 0) {
-        kids[1].append(btn(p.night.spied ? "Слежка использована" : "Следить за выбранным", () => {
-          if (!p.night.target || p.night.spied) return;
+        const spyBtn = btn(p.night.spied ? "Слежка использована" : "Следить вместо охоты", () => {
+          if (!p.night.target || p.night.spied || p.night.sent) return;
           p.socket.emit("spy", { targetId: p.night.target }); p.night.spied = true; render(p);
-        }, "ghost"));
+        }, "ghost");
+        spyBtn.disabled = p.night.sent;
+        kids[1].append(spyBtn, el("span", " — одно из двух за ночь", "muted"));
       } else kids[1].append(el("span", "Слежка доступна в чётные раунды", "muted"));
       r.appendChild(box("Охота", ...kids));
     } else {

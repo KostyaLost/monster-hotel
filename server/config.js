@@ -11,7 +11,7 @@ const FAST = process.env.FAST === "1";
 module.exports = {
   PORT: process.env.PORT || 3000,
 
-  MIN_PLAYERS: Number(process.env.MIN_PLAYERS) || 4,
+  MIN_PLAYERS: Number(process.env.MIN_PLAYERS) || 1,
   MAX_PLAYERS: 8,
 
   NICK_MAX_LENGTH: 12,
@@ -35,6 +35,10 @@ module.exports = {
 
   THEME_OPTIONS: 3, // сколько вариантов темы видит охотник
   SPY_EVERY: 2, // слежка доступна в раунды, кратные этому числу (2, 4, 6...)
+
+  // Алиби после неудачной охоты — только если живых игроков не меньше этого числа.
+  // При 4 живых алиби сразу выдаёт охотника: у жертвы остаётся один подозреваемый.
+  ALIBI_MIN_ALIVE: 5,
 
   ANSWER_MAX_LENGTH: 100,
   CHAT_MAX_LENGTH: 150,

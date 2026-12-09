@@ -29,8 +29,10 @@ const data = {
   themes: loadData("themes.json"),
   questions: loadData("questions.json"),
 };
+
 // Вопросы можно писать строками — превращаем в { id, text }
 data.questions = data.questions.map((q, i) => (typeof q === "string" ? { id: "q" + (i + 1), text: q } : q));
+
 // ---------- HTTP ----------
 
 const app = express();
@@ -40,8 +42,10 @@ const flow = createFlow(io, data);
 
 // Клиент раздаётся из client/. Папка data/ НЕ раздаётся: там темы и вопросы.
 app.use(express.static(path.join(__dirname, "..", "client")));
+
 // Отладочная страница сервера: http://localhost:3000/debug
 app.use("/debug", express.static(path.join(__dirname, "..", "debug")));
+
 // Публичная справка для клиента: монстры и категории (Н1)
 app.get("/api/reference", (req, res) => {
   res.json({ monsters: data.monsters, categories: data.categories });
@@ -107,9 +111,14 @@ io.on("connection", (socket) => {
     console.log(`Игра в комнате ${room.code} началась`);
   });
 
+  socket.on("select_character", gameEvent(flow.onSelectCharacter));
   socket.on("pick_question", gameEvent(flow.onPickQuestion));
   socket.on("answer", gameEvent(flow.onAnswer));
-  // Неделя 2: bar_pick, chat, vote, hunt, spy
+  socket.on("bar_pick", gameEvent(flow.onBarPick));
+  socket.on("chat", gameEvent(flow.onChat));
+  socket.on("vote", gameEvent(flow.onVote));
+  socket.on("hunt", gameEvent(flow.onHunt));
+  socket.on("spy", gameEvent(flow.onSpy));
 
   socket.on("disconnect", () => {
     if (!currentCode) return;

@@ -71,13 +71,13 @@
           <h3>Гости отеля</h3>
           <div id="player-list" class="player-list"></div>
 
-          <button id="start-game-button" class="big-button">Продолжить</button>
+          <button id="start-game-button" class="big-button">Начать игру</button>
 
-          <button class="back-button" data-screen="login-screen">Назад</button>
+          <button id="leave-button" class="back-button">Выйти</button>
         </div>
       </section>
 
-      <!-- ВЫБОР ПЕРСОНАЖЕЙ -->
+      <!-- КАРТОЧКА ИГРОКА -->
       <section id="characters-screen" class="screen characters-screen" hidden>
         <div class="selection-top">
           <div class="selection-poster image-placeholder">
@@ -101,60 +101,15 @@
             <p class="tutorial-text">
               Здесь будет короткое описание правил игры.
             </p>
-
-            <button id="begin-game-button" class="big-button">
-              Начало игры
-            </button>
           </aside>
         </div>
 
-        <div class="character-heading">ВЫБЕРИТЕ ПЕРСОНАЖА</div>
+        <div class="character-heading">ВАШ ПЕРСОНАЖ</div>
 
-        <div id="character-grid" class="character-grid">
-          <!-- Заглушки персонажей. Добавь свои изображения в assets/images/ -->
-          <button class="character-card" data-character="character1">
-            <img src="assets/images/character1.webp" alt="Персонаж 1" />
-            <span>Персонаж 1</span>
-          </button>
-
-          <button class="character-card" data-character="character2">
-            <img src="assets/images/character2.webp" alt="Персонаж 2" />
-            <span>Персонаж 2</span>
-          </button>
-
-          <button class="character-card" data-character="character3">
-            <img src="assets/images/character3.webp" alt="Персонаж 3" />
-            <span>Персонаж 3</span>
-          </button>
-
-          <button class="character-card" data-character="character4">
-            <img src="assets/images/character4.webp" alt="Персонаж 4" />
-            <span>Персонаж 4</span>
-          </button>
-
-          <button class="character-card" data-character="character5">
-            <img src="assets/images/character5.webp" alt="Персонаж 5" />
-            <span>Персонаж 5</span>
-          </button>
-
-          <button class="character-card" data-character="character6">
-            <img src="assets/images/character6.webp" alt="Персонаж 6" />
-            <span>Персонаж 6</span>
-          </button>
-
-          <button class="character-card" data-character="character7">
-            <img src="assets/images/character7.webp" alt="Персонаж 7" />
-            <span>Персонаж 7</span>
-          </button>
-
-          <button class="character-card" data-character="character8">
-            <img src="assets/images/character8.webp" alt="Персонаж 8" />
-            <span>Персонаж 8</span>
-          </button>
-        </div>
+        <div id="character-grid" class="character-grid"></div>
 
         <p id="selected-character-label" class="selected-label">
-          Персонаж не выбран
+          Карточка загружается...
         </p>
       </section>
 
