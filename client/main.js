@@ -6,9 +6,9 @@
 
   let myId = null;
   let room = null;
-  let selectedCharacter = null;
-  let timerInterval = null;
-  let timerEnd = null;
+  let myCard = null;
+  let round = 1;
+  let currentScreen = null;
 
   const screens = [
     "welcome-screen",
@@ -20,6 +20,7 @@
   ];
 
   function showScreen(id) {
+    currentScreen = id;
     screens.forEach((screenId) => {
       $(screenId).hidden = screenId !== id;
     });
@@ -88,8 +89,9 @@
 
     const code = $("code-input").value.trim().toUpperCase();
 
-    if (!/^[A-ZА-ЯЁ]{4}$/.test(code)) {
-      showError("Код комнаты должен состоять из четырёх букв.");
+    // Сервер генерирует коды из латиницы без I и O
+    if (!/^[A-HJ-NP-Z]{4}$/.test(code)) {
+      showError("Код комнаты — четыре латинские буквы.");
       return;
     }
 
@@ -100,14 +102,12 @@
   $("code-input").addEventListener("input", (event) => {
     event.target.value = event.target.value
       .toUpperCase()
-      .replace(/[^A-ZА-ЯЁ]/g, "")
+      .replace(/[^A-HJ-NP-Z]/g, "")
       .slice(0, 4);
   });
 
   // ЛОББИ
   function renderLobby(data) {
-    room = data;
-
     $("room-code").textContent = data.code || "----";
 
     const list = $("player-list");
@@ -133,7 +133,10 @@
       list.append(item);
     });
 
-    $("start-game-button").disabled = players.length < 4 || players.length > 8;
+    // Начать может только хост, а хватает ли игроков, проверяет сервер
+    const isHost = data.hostId === myId;
+    $("start-game-button").disabled = !isHost;
+    $("start-game-button").textContent = isHost ? "Начать игру" : "Ждём хоста";
 
     showScreen("lobby-screen");
   }
@@ -152,48 +155,52 @@
     }
   });
 
-  // ПЕРЕХОД К ВЫБОРУ ПЕРСОНАЖА
   $("start-game-button").addEventListener("click", () => {
-    if ($("start-game-button").disabled) return;
-    showScreen("characters-screen");
-  });
-
-  // ВЫБОР ПЕРСОНАЖА
-  document.querySelectorAll(".character-card").forEach((card) => {
-    card.addEventListener("click", () => {
-      document.querySelectorAll(".character-card").forEach((item) => {
-        item.classList.remove("selected");
-      });
-
-      card.classList.add("selected");
-      selectedCharacter = card.dataset.character;
-
-      const name = card.querySelector("span")?.textContent || "Персонаж";
-      $("selected-character-label").textContent = `Выбран персонаж: ${name}`;
-    });
-  });
-
-  // НАЧАЛО ИГРЫ
-  $("begin-game-button").addEventListener("click", () => {
-    if (!selectedCharacter) {
-      showError("Сначала выбери персонажа.");
-      return;
-    }
-
-    if (!socket) {
-      showError("Нет подключения к серверу.");
-      return;
-    }
-
-    // Событие выбора персонажа нужно поддержать на сервере,
-    // если выбор должен сохраняться для всех игроков.
-    socket.emit("select_character", {
-      characterId: selectedCharacter,
-    });
-
+    if ($("start-game-button").disabled || !socket) return;
+    hideError();
     socket.emit("start_game");
-    showPhase("Подготовка к игре", "ИГРА НАЧИНАЕТСЯ");
   });
+
+  // На сервере нет leave_room: при перезагрузке соединение закрывается,
+  // и сервер сам убирает игрока из комнаты.
+  $("leave-button").addEventListener("click", () => {
+    location.reload();
+  });
+
+  // КАРТОЧКА ИГРОКА
+  function cardMonster() {
+    if (!myCard) return null;
+    return myCard.monster || myCard.cover || null;
+  }
+
+  function renderCard() {
+    const monster = cardMonster();
+    const grid = $("character-grid");
+    grid.replaceChildren();
+
+    if (!monster) return;
+
+    const item = document.createElement("div");
+    item.className = "character-card selected";
+
+    const img = document.createElement("img");
+    img.src = `assets/images/${monster.id}.webp`;
+    img.alt = monster.name;
+    img.addEventListener("error", () => {
+      img.style.display = "none";
+    });
+
+    const name = document.createElement("span");
+    name.textContent = monster.name;
+
+    item.append(img, name);
+    grid.append(item);
+
+    $("selected-character-label").textContent =
+      myCard.role === "hunter"
+        ? `Вы — охотник. Ваше прикрытие: ${monster.name}`
+        : `Вы — ${monster.name}`;
+  }
 
   // ИГРОВЫЕ ФАЗЫ
   function showPhase(message, number) {
@@ -202,38 +209,27 @@
     showScreen("phase-screen");
   }
 
-  function showNight(number, characterImage) {
-    $("night-number").textContent = `НОЧЬ ${number || 1}`;
+  function showNight(number) {
+    $("night-number").textContent = `НОЧЬ ${number}`;
 
-    if (characterImage) {
-      $("night-character-image").src = characterImage;
-      $("night-character-image").style.display = "block";
+    const monster = cardMonster();
+    if (monster) {
+      const img = $("night-character-image");
+      img.style.display = "";
+      img.src = `assets/images/${monster.id}-full.webp`;
     }
 
     showScreen("night-screen");
   }
 
-  function startTimer(seconds) {
-    clearInterval(timerInterval);
-
-    const end = Date.now() + Math.max(0, Number(seconds) || 0) * 1000;
-    timerEnd = end;
-
-    // Таймер можно будет добавить в макет, если он понадобится.
-    timerInterval = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
-
-      if (remaining <= 0) {
-        clearInterval(timerInterval);
-      }
-    }, 250);
-  }
-
   function handlePhase(data) {
     const phaseName = data.name || "";
-    const round = data.round || 1;
 
-    startTimer(data.seconds);
+    if (phaseName === "roles") {
+      renderCard();
+      showScreen("characters-screen");
+      return;
+    }
 
     if (phaseName === "night") {
       showNight(round);
@@ -241,7 +237,6 @@
     }
 
     const phaseMessages = {
-      roles: "Посмотрите свои карточки",
       dates: "ВРЕМЯ СВИДАНИЙ",
       clues: "ВРЕМЯ ИЗУЧАТЬ УЛИКИ",
       discussion: "ВРЕМЯ ОБСУЖДЕНИЯ",
@@ -251,12 +246,16 @@
     };
 
     const message = phaseMessages[phaseName] || "Следующий этап игры";
-    const number = phaseName === "night" ? `НОЧЬ ${round}` : `РАУНД ${round}`;
 
-    showPhase(message, number);
+    showPhase(message, `РАУНД ${round}`);
   }
 
   // ЧАТ
+  function nickById(id) {
+    const player = room && room.players.find((p) => p.id === id);
+    return player ? player.nick : null;
+  }
+
   function addChatMessage(message, isMine = false) {
     const container = $("chat-messages");
 
@@ -286,7 +285,7 @@
 
     if (!text || !socket) return;
 
-    socket.emit("chat_message", { text });
+    socket.emit("chat", { text });
     input.value = "";
   });
 
@@ -300,35 +299,50 @@
       showError("Не удалось подключиться к серверу.");
     });
 
+    socket.on("disconnect", () => {
+      // Сервер уже убрал нас из комнаты, начинаем заново
+      room = null;
+      myCard = null;
+      round = 1;
+      showScreen("login-screen");
+      showError("Соединение с сервером потеряно.");
+    });
+
     socket.on("error_msg", (message) => {
       showError(typeof message === "string" ? message : "Ошибка сервера.");
     });
 
     socket.on("room_update", (data) => {
-      renderLobby(data);
+      room = data;
+
+      if (data.phase === "lobby") {
+        renderLobby(data);
+        return;
+      }
+
+      // Игра началась: из лобби все переходят к своим карточкам
+      if (currentScreen === "lobby-screen") {
+        renderCard();
+        showScreen("characters-screen");
+      }
     });
 
     socket.on("your_card", (card) => {
-      // Здесь можно будет вывести личную роль и данные персонажа.
-      if (card && card.characterImage) {
-        $("night-character-image").src = card.characterImage;
-      }
+      myCard = card;
+      renderCard();
     });
 
     socket.on("phase", handlePhase);
 
     socket.on("round_start", (data) => {
       if (data && data.round) {
-        $("phase-number").textContent = `РАУНД ${data.round}`;
-      }
-
-      if (data && data.message) {
-        $("phase-message").textContent = data.message;
+        round = data.round;
+        $("phase-number").textContent = `РАУНД ${round}`;
       }
     });
 
-    socket.on("chat_message", (message) => {
-      addChatMessage(message, message.id === myId);
+    socket.on("chat_message", ({ from, text } = {}) => {
+      addChatMessage({ nick: nickById(from) || from, text }, from === myId);
     });
   } else {
     showError("Socket.IO не загрузился. Проверь сервер.");
