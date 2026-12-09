@@ -7,7 +7,8 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "check": "node scripts/check-logic.js",
-    "bots": "node scripts/bot-game.js"
+    "bots": "node scripts/bot-game.js",
+    "rejoin": "node scripts/rejoin-test.js"
   },
   "dependencies": {
     "express": "^4.21.0",

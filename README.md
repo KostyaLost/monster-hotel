@@ -22,6 +22,7 @@ npm run dev     # сервер, перезапускается сам при с�
 npm run check          # логика: фильтр, голосование, победа, пары, данные в data/
 npm run bots           # 5 ботов проходят 3 партии от лобби до финала
 npm run bots -- 8 5    # 8 ботов, 5 партий
+npm run rejoin         # проверка переподключения после перезагрузки страницы
 ```
 
 Перед каждым коммитом в `server/` или `data/` запускать обе.
@@ -39,6 +40,10 @@ client/       — интерфейс
 data/         — монстры, категории, темы, вопросы
 scripts/      — проверки (check-logic.js, bot-game.js)
 ```
+
+## Переподключение
+
+Если игрок потерял связь (перезагрузил страницу, закрыл вкладку), он не выбывает сразу: сервер ждёт `RECONNECT_TIME` секунд (60). Вернуться можно событием `rejoin` с токеном из `your_token`. При возвращении у игрока новый `socket.id`, сервер переносит на него все данные, а остальные видят его в `room_update` уже под новым id. Кнопка «Выйти» должна слать `leave_room` — тогда игрок выходит сразу.
 
 ## Главное правило сервера
 
@@ -67,8 +72,12 @@ scripts/      — проверки (check-logic.js, bot-game.js)
 
 | Клиент → сервер | Сервер → клиент | Кому |
 | --- | --- | --- |
-| `create_room {nick}`, `join_room {code, nick}` | `room_update {code, hostId, phase, round, players: [{id, nick, alive, avatar}]}` | всей комнате |
+| `create_room {nick}`, `join_room {code, nick}` | `room_update {code, hostId, phase, round, players: [{id, nick, alive, avatar, connected}]}` | всей комнате |
 | — | `error_msg "текст"` | одному |
+| — | `your_token {code, token}` (после create/join/rejoin) | лично; клиент хранит в `sessionStorage` |
+| `rejoin {code, token}` (после перезагрузки страницы) | всё для текущего экрана: `your_token`, `room_update`, `your_card`, `phase` (оставшиеся секунды), `round_start`, все прошлые `clue` и `alibi`, текущее свидание, `game_over` | лично |
+| — | `rejoin_failed "текст"` (игра не найдена или время вышло) | лично; клиент очищает `sessionStorage` и показывает приветствие |
+| `leave_room` (кнопка «Выйти») | `room_update` | всей комнате |
 | `select_character {characterId}` (в лобби и в фазе `roles`; только внешний вид) | `room_update`, у игрока поле `avatar` | всей комнате |
 | `start_game` (хост, в лобби или после финала) | `your_card {role: "monster", monster}` или `{role: "hunter", cover}` | лично |
 | — | `phase {name, seconds, round}` | всей комнате |

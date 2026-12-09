@@ -1,7 +1,8 @@
 // Хранилище комнат. Комнаты живут в памяти сервера, базы данных нет.
 
+const crypto = require("crypto");
 const config = require("./config");
-const { generateRoomCode } = require("./game");
+const { generateRoomCode, pairKey } = require("./game");
 
 const rooms = new Map(); // code -> room
 
@@ -21,7 +22,11 @@ function createRoom(hostId, nick) {
 
 function newPlayer(id, nick) {
   // avatar — выбранный персонаж (только внешний вид, с видом монстра не связан)
-  return { id, nick, alive: true, connected: true, lastChatAt: 0, avatar: null };
+  // token — секретный ключ игрока для возвращения после перезагрузки страницы
+  return {
+    id, nick, alive: true, connected: true, lastChatAt: 0, avatar: null,
+    token: crypto.randomBytes(16).toString("hex"), leaveTimer: null,
+  };
 }
 
 // Все поля, которые нужны во время игры.
@@ -46,6 +51,10 @@ function resetGameState(room) {
   room.votes = new Map(); // { voterId: targetId | "skip" }
   room.night = { targetId: null, monsterId: null, spyUsed: false };
   room.filterLog = {}; // { playerId: сколько раз сработал фильтр }
+  room.phaseEndsAt = 0; // когда закончится текущая фаза (для вернувшихся игроков)
+  room.clueLog = {}; // { playerId: [улики, которые он получил] } — чтобы вернуть блокнот
+  room.alibiLog = {}; // { playerId: [алиби] }
+  room.lastGameOver = null; // итог игры — для тех, кто вернулся после финала
 }
 
 // Возвращает { room } при успехе или { error: "текст" }
@@ -91,9 +100,40 @@ function leaveRoom(code, playerId) {
   return room;
 }
 
+// Переподключение: у игрока новый socket.id. Переносим все его данные со старого id на новый.
+function renameId(room, oldId, newId) {
+  const ren = (x) => (x === oldId ? newId : x);
+  const moveKey = (obj) => {
+    if (obj && oldId in obj) {
+      obj[newId] = obj[oldId];
+      delete obj[oldId];
+    }
+  };
+
+  room.players.forEach((p) => (p.id = ren(p.id)));
+  room.hostId = ren(room.hostId);
+  room.hunterId = ren(room.hunterId);
+  room.barId = ren(room.barId);
+  [room.cards, room.words, room.filterLog, room.clueLog, room.alibiLog].forEach(moveKey);
+
+  room.barHistory = new Set([...room.barHistory].map(ren));
+  room.lastPairs = new Set([...room.lastPairs].map((k) => pairKey(...k.split(":").map(ren))));
+  room.clueHistory = Object.fromEntries(
+    Object.entries(room.clueHistory).map(([k, v]) => [k.split(":").map(ren).join(":"), v])
+  );
+  room.votes = new Map([...room.votes].map(([k, v]) => [ren(k), ren(v)]));
+  room.night.targetId = ren(room.night.targetId);
+  room.dates.forEach((d) => {
+    d.a = ren(d.a);
+    d.b = ren(d.b);
+    d.askerId = ren(d.askerId);
+  });
+}
+
 function deleteRoom(room) {
   clearTimeout(room.timer);
   room.dates.forEach((d) => clearTimeout(d.timer));
+  room.players.forEach((p) => clearTimeout(p.leaveTimer));
   rooms.delete(room.code);
 }
 
@@ -104,7 +144,9 @@ function publicState(room) {
     hostId: room.hostId,
     phase: room.phase,
     round: room.round,
-    players: room.players.map((p) => ({ id: p.id, nick: p.nick, alive: p.alive, avatar: p.avatar })),
+    players: room.players.map((p) => ({
+      id: p.id, nick: p.nick, alive: p.alive, avatar: p.avatar, connected: p.connected,
+    })),
   };
 }
 
@@ -112,4 +154,4 @@ function getRoom(code) {
   return rooms.get(code);
 }
 
-module.exports = { createRoom, joinRoom, leaveRoom, publicState, getRoom, resetGameState };
+module.exports = { createRoom, joinRoom, leaveRoom, publicState, getRoom, resetGameState, renameId };

@@ -40,7 +40,7 @@ function createFlow(io, data) {
   // Только внешний вид: с видом монстра никак не связан, вид раздаётся тайно в startGame.
   // Разрешено в лобби и пока все читают карточки — чтобы успели те, кто выбирает после хоста.
   function onSelectCharacter(room, playerId, { characterId } = {}) {
-        if (!["lobby", "starting", "roles"].includes(room.phase)) return;
+    if (!["lobby", "starting", "roles"].includes(room.phase)) return;
     if (typeof characterId !== "string" || !/^[\w-]{1,30}$/.test(characterId)) return;
     const p = player(room, playerId);
     if (!p) return;
@@ -54,6 +54,7 @@ function createFlow(io, data) {
   function setPhase(room, name, seconds) {
     clearTimeout(room.timer);
     room.phase = name;
+    room.phaseEndsAt = Date.now() + seconds * 1000;
     toRoom(room, "phase", { name, seconds, round: room.round });
     room.timer = setTimeout(() => onPhaseEnd(room), seconds * 1000);
   }
@@ -94,7 +95,7 @@ function createFlow(io, data) {
     // Новая партия: убираем тех, кто отключился в прошлой, остальные снова живы
     room.players = room.players.filter((p) => p.connected);
     if (room.players.length < config.MIN_PLAYERS) return `Нужно минимум ${config.MIN_PLAYERS} игрока`;
-        room.players.forEach((p) => (p.alive = true));
+    room.players.forEach((p) => (p.alive = true));
 
     // Сначала отсчёт, карточки — после него (dealCards)
     setPhase(room, "starting", config.START_COUNTDOWN);
@@ -104,8 +105,8 @@ function createFlow(io, data) {
 
   // Раздача ролей после отсчёта
   function dealCards(room) {
-    // Кто ушёл во время отсчёта — в игру не попадает
-    room.players = room.players.filter((p) => p.connected);
+    // Кто ушёл во время отсчёта и не ждёт возвращения — в игру не попадает
+    room.players = room.players.filter((p) => p.connected || p.leaveTimer);
     room.cards = g.assignRoles(room.players, monsters);
     room.hunterId = Object.keys(room.cards).find((id) => room.cards[id].role === "hunter");
     room.maxRounds = g.maxRoundsFor(room.players.length, config);
@@ -267,7 +268,9 @@ function createFlow(io, data) {
     const already = room.clueHistory[key] || [];
     const { categoryId, text } = g.pickClue(g.monsterOf(room.cards[aboutId]), already, categoriesById);
     if (categoryId) room.clueHistory[key] = [...already, categoryId];
-    toPlayer(toId, "clue", { aboutId, aboutNick: nickOf(room, aboutId), text, source });
+    const clue = { aboutId, aboutNick: nickOf(room, aboutId), text, source, round: room.round };
+    (room.clueLog[toId] = room.clueLog[toId] || []).push(clue);
+    toPlayer(toId, "clue", clue);
   }
 
   function startClues(room) {
@@ -373,7 +376,9 @@ function createFlow(io, data) {
         // При малом числе игроков алиби не даём: оно сразу выдало бы охотника
         if (alivePlayers(room).length >= config.ALIBI_MIN_ALIVE && candidates.length > 0) {
           const alibi = g.pickRandom(candidates);
-          toPlayer(targetId, "alibi", { playerId: alibi.id, nick: alibi.nick });
+          const payload = { playerId: alibi.id, nick: alibi.nick, round: room.round };
+          (room.alibiLog[targetId] = room.alibiLog[targetId] || []).push(payload);
+          toPlayer(targetId, "alibi", payload);
         }
       }
     } else {
@@ -404,14 +409,15 @@ function createFlow(io, data) {
     const cards = {};
     for (const p of room.players) cards[p.id] = { nick: p.nick, ...room.cards[p.id] };
     toRoom(room, "phase", { name: "game_over", seconds: 0, round: room.round });
-    toRoom(room, "game_over", {
+    room.lastGameOver = {
       winner,
       reason,
       hunterId: room.hunterId,
       cards,
       themes: room.themeHistory,
       filterLog: room.filterLog,
-    });
+    };
+    toRoom(room, "game_over", room.lastGameOver);
     broadcastRoom(room);
   }
 
@@ -419,11 +425,12 @@ function createFlow(io, data) {
   function onPlayerLeft(room) {
     broadcastRoom(room);
     if (room.phase === "lobby" || room.phase === "game_over") return;
-        // Во время отсчёта ролей ещё нет — победу не проверяем, а если игроков стало мало, отменяем старт
+    // Во время отсчёта ролей ещё нет — победу не проверяем, а если игроков стало мало, отменяем старт
     if (room.phase === "starting") {
-      if (room.players.filter((p) => p.connected).length < config.MIN_PLAYERS) {
+      const staying = room.players.filter((p) => p.connected || p.leaveTimer);
+      if (staying.length < config.MIN_PLAYERS) {
         clearTimeout(room.timer);
-        room.players = room.players.filter((p) => p.connected);
+        room.players = staying;
         room.phase = "lobby";
         toRoom(room, "phase", { name: "lobby", seconds: 0, round: 0 });
         broadcastRoom(room);
@@ -435,7 +442,67 @@ function createFlow(io, data) {
     if (room.phase === "vote" && alivePlayers(room).every((p) => room.votes.has(p.id))) onPhaseEnd(room);
   }
 
+  // ---------- Переподключение ----------
+
+  // Игрок потерял связь (закрыл вкладку, перезагрузил страницу, пропал интернет).
+  // Не выбывает сразу: ждём RECONNECT_TIME секунд, вдруг вернётся.
+  function onDisconnect(room, playerId) {
+    const p = player(room, playerId);
+    if (!p) return;
+    p.connected = false;
+    broadcastRoom(room);
+    clearTimeout(p.leaveTimer);
+    p.leaveTimer = setTimeout(() => {
+      p.leaveTimer = null;
+      const left = rooms.leaveRoom(room.code, p.id); // теперь выбывает по-настоящему
+      if (left) onPlayerLeft(left);
+    }, config.RECONNECT_TIME * 1000);
+  }
+
+  // Игрок вернулся: присылаем ему всё, что нужно, чтобы показать текущий экран.
+  function onRejoin(room, id) {
+    const p = player(room, id);
+    toPlayer(id, "your_token", { code: room.code, token: p.token });
+    broadcastRoom(room);
+
+    const card = room.cards[id];
+    if (card) toPlayer(id, "your_card", card);
+    const seconds = Math.max(0, Math.ceil((room.phaseEndsAt - Date.now()) / 1000));
+    toPlayer(id, "phase", { name: room.phase, seconds, round: room.round });
+
+    // Тема текущего раунда
+    if (card && room.round > 0 && room.theme && p.alive) {
+      if (id === room.hunterId) toPlayer(id, "round_start", { round: room.round, themeOptions: room.themeOptions });
+      else toPlayer(id, "round_start", { round: room.round, theme: room.theme.name, word: room.words[id] });
+    }
+
+    // Блокнот: все улики и алиби, полученные раньше
+    (room.clueLog[id] || []).forEach((c) => toPlayer(id, "clue", c));
+    (room.alibiLog[id] || []).forEach((a) => toPlayer(id, "alibi", a));
+
+    // Текущее свидание или бар
+    if (room.phase === "dates") {
+      const date = dateOf(room, id);
+      if (date) {
+        const partner = partnerOf(date, id);
+        toPlayer(id, "date_start", { partnerId: partner, partnerNick: nickOf(room, partner), firstAskerId: date.askerId });
+        if (date.step === "pick" && date.askerId === id) {
+          toPlayer(id, "question_options", { turn: date.turn, options: date.options.map((q) => ({ id: q.id, text: q.text })) });
+        }
+        if (date.step === "answer") {
+          toPlayer(id, "question", { turn: date.turn, askerId: date.askerId, text: date.question.text });
+        }
+      } else if (room.barId === id && !room.barUsed) {
+        toPlayer(id, "date_start", { bar: true });
+      }
+    }
+
+    if (room.phase === "game_over" && room.lastGameOver) toPlayer(id, "game_over", room.lastGameOver);
+  }
+
   return {
+    onDisconnect,
+    onRejoin,
     startGame,
     onSelectCharacter,
     onPickQuestion,

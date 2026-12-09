@@ -65,6 +65,12 @@ io.on("connection", (socket) => {
   // Комната игрока или null
   const myRoom = () => (currentCode ? rooms.getRoom(currentCode) : null);
 
+  // Секретный токен для возвращения после перезагрузки. Клиент хранит его в sessionStorage.
+  const sendToken = (room) => {
+    const me = room.players.find((p) => p.id === socket.id);
+    socket.emit("your_token", { code: room.code, token: me.token });
+  };
+
   // Обёртка для игровых событий: находит комнату и передаёт данные в flow
   const gameEvent = (handler) => (payload) => {
     const room = myRoom();
@@ -79,6 +85,7 @@ io.on("connection", (socket) => {
     const room = rooms.createRoom(socket.id, name);
     currentCode = room.code;
     socket.join(room.code); // комната Socket.IO = код комнаты
+    sendToken(room);
     flow.broadcastRoom(room);
     console.log(`${name} создал комнату ${room.code}`);
   });
@@ -94,6 +101,7 @@ io.on("connection", (socket) => {
 
     currentCode = roomCode;
     socket.join(roomCode);
+    sendToken(result.room);
     flow.broadcastRoom(result.room);
     console.log(`${name} зашёл в комнату ${roomCode}`);
   });
@@ -120,10 +128,37 @@ io.on("connection", (socket) => {
   socket.on("hunt", gameEvent(flow.onHunt));
   socket.on("spy", gameEvent(flow.onSpy));
 
-  socket.on("disconnect", () => {
+  // Вернуться в игру после перезагрузки страницы
+  socket.on("rejoin", ({ code, token } = {}) => {
+    if (currentCode) return;
+    const room = rooms.getRoom(String(code || "").trim().toUpperCase());
+    const p = room && typeof token === "string" && room.players.find((x) => x.token === token);
+    if (!p || p.connected) return socket.emit("rejoin_failed", "Игра не найдена или время на возвращение вышло");
+
+    clearTimeout(p.leaveTimer);
+    p.leaveTimer = null;
+    rooms.renameId(room, p.id, socket.id); // все данные игрока — на новое подключение
+    p.connected = true;
+    currentCode = room.code;
+    socket.join(room.code);
+    flow.onRejoin(room, socket.id);
+    console.log(`${p.nick} вернулся в комнату ${room.code}`);
+  });
+
+  // Выйти из комнаты по кнопке «Выйти» — сразу, без ожидания
+  socket.on("leave_room", () => {
     if (!currentCode) return;
     const room = rooms.leaveRoom(currentCode, socket.id);
+    socket.leave(currentCode);
+    currentCode = null;
     if (room) flow.onPlayerLeft(room);
+  });
+
+  // Потеря связи (закрыл вкладку, перезагрузил страницу) — ждём RECONNECT_TIME секунд
+  socket.on("disconnect", () => {
+    if (!currentCode) return;
+    const room = rooms.getRoom(currentCode);
+    if (room) flow.onDisconnect(room, socket.id);
   });
 });
 
