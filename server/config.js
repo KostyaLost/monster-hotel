@@ -19,6 +19,7 @@ module.exports = {
 
   // Таймеры фаз в секундах
   CARD_READ_TIME: FAST ? 1 : 20,
+    START_COUNTDOWN: FAST ? 1 : 5, // отсчёт после «Старт», до раздачи карточек
   QUESTION_PICK_TIME: FAST ? 1 : 15,
   ANSWER_TIME: FAST ? 1 : 30,
   CLUE_TIME: FAST ? 1 : 15,
