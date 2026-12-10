@@ -1,3 +1,6 @@
+
+@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
+
 :root {
   --bg: #160a2c;
   --panel: #21163b;
@@ -22,21 +25,89 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    linear-gradient(#160a2c99, #160a2cbb),
-    url("assets/images/background.jpg") center / cover fixed;
   color: var(--text);
   font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #21142f, #10091e 60%, #382044);
+  background-attachment: fixed;
+  background-position: center;
+  background-size: cover;
+  transition: background-image 0.2s ease;
+}
+
+/* Фоны экранов */
+
+body[data-screen="welcome-screen"],
+body[data-screen="lobby-screen"] {
+  background-image:
+    linear-gradient(#10091e66, #10091e99),
+    url("assets/images/castel_load.webp");
+}
+
+body[data-screen="login-screen"] {
+  background-image: url("assets/images/castel_load.webp");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+body[data-phase="discussion"] {
+  background-image:
+    linear-gradient(#10091e66, #10091e99),
+    url("assets/images/castle_chat_2.webp");
+}
+
+body[data-screen="date-screen"] {
+  background-image: linear-gradient(135deg, #24182f, #49304b 50%, #171025);
+}
+
+body[data-screen="bar-screen"] {
+  background-image: linear-gradient(135deg, #251326, #573849 50%, #1b1020);
+}
+
+body[data-screen="vote-screen"],
+body[data-screen="morning-screen"] {
+  background-image: linear-gradient(135deg, #28203a, #57445b 50%, #171326);
+}
+
+body[data-screen="night-screen"] {
+  background-image: linear-gradient(135deg, #080711, #171025 55%, #090713);
+}
+
+body[data-screen="welcome-screen"] {
+  background-image:
+    linear-gradient(#10091e66, #10091e99),
+    url("assets/images/castel_load.webp") !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+@media (max-width: 720px) {
+  body[data-phase="discussion"] {
+    background-image:
+      linear-gradient(#10091e66, #10091e99),
+      url("assets/images/castle_chat_1.webp");
+  }
 }
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
 }
+
 button {
-  cursor: pointer;
   color: var(--text);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
 }
 
 .app {
@@ -63,16 +134,19 @@ h3,
 h2 {
   font-size: clamp(15px, 2vw, 22px);
 }
+
 h3 {
   font-size: 15px;
 }
+
+/* Кнопки */
 
 .big-button,
 .small-button,
 .option-button {
   border: 2px solid #10091e;
   background: var(--panel-light);
-  padding: 15px 20px;
+  padding: 13px 18px;
   transition: 0.15s ease;
 }
 
@@ -83,77 +157,99 @@ h3 {
   transform: translateY(-2px);
 }
 
-.big-button:disabled,
-.option-button:disabled,
-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
+.big-button {
+  min-height: 54px;
+  font-size: 15px;
 }
 
-.big-button {
-  min-height: 58px;
-  font-size: 16px;
-}
 .small-button {
-  font-size: 13px;
+  font-size: 12px;
 }
+
 .option-button {
   width: 100%;
   text-align: left;
   margin: 5px 0;
 }
 
-.welcome-screen {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr);
+/* Приветственный экран */
+
+.welcome-screen,
+.welcome-card,
+.welcome-container {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: 7%;
-  padding: 5%;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.welcome-screen {
+  padding: 20px;
 }
 
 .welcome-image {
   position: relative;
   aspect-ratio: 346 / 556;
   max-height: 75vh;
-  background: var(--purple);
+  background: transparent;
+  display: none;
 }
 
-.welcome-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
+.welcome-image img,
 .placeholder-label {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  font-size: 11px;
-  color: white;
-  text-shadow: 0 1px 3px #000;
+  display: none;
 }
 
 .welcome-info {
+  width: 100%;
+  min-height: calc(100vh - 40px);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 30px;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
 }
+
 .game-title {
   width: 100%;
-  padding: 30px;
-  background: var(--purple);
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: transparent;
+  text-align: center;
 }
-.title-small {
-  font-size: 14px;
+
+.game-title h1,
+.welcome-screen h1,
+.welcome-card h1,
+.welcome-container h1 {
+  width: 100%;
+  margin: 0;
+  padding: 20px;
+  font-size: clamp(26px, 7vw, 90px);
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
-.game-title h1 {
-  font-size: clamp(22px, 4vw, 48px);
-}
+
 .welcome-info .big-button {
-  width: 60%;
+  width: min(420px, 100%);
 }
+
+/* Вход и лобби */
 
 .login-screen,
 .lobby-screen {
@@ -173,6 +269,7 @@ button:disabled {
 .login-box {
   width: min(460px, 100%);
 }
+
 .login-box h2,
 .lobby-box h2 {
   text-align: center;
@@ -184,9 +281,7 @@ button:disabled {
   color: var(--muted);
 }
 
-.login-box input,
-.chat-form input,
-.answer-form textarea {
+.login-box input {
   width: 100%;
   padding: 14px;
   color: #241735;
@@ -199,11 +294,13 @@ button:disabled {
   width: 100%;
   margin-top: 14px;
 }
+
 .or-line {
   text-align: center;
   margin: 20px;
   color: var(--muted);
 }
+
 .back-button {
   display: block;
   margin: 20px auto 0;
@@ -227,41 +324,50 @@ button:disabled {
   font-size: 26px;
   letter-spacing: 5px;
 }
+
 .room-code button {
   padding: 10px;
   background: var(--purple);
   border: 0;
 }
+
 .player-count {
   text-align: center;
   color: var(--pink);
 }
+
 .player-list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
   margin: 18px 0;
 }
+
 .player-item {
   padding: 14px;
   background: var(--panel-light);
 }
+
 .lobby-box > .big-button {
   display: block;
   width: 100%;
 }
 
+/* Карточка персонажа */
+
 .characters-screen {
-  padding: 3% 2%;
+  padding: 1% 2%;
 }
+
 .character-heading {
-  width: min(700px, 95%);
-  margin: 35px auto 25px;
-  padding: 18px;
+  width: auto;
+  margin: 0 auto 8px;
+  padding: 0;
   text-align: center;
-  background: var(--purple);
-  border: 3px solid var(--accent);
+  background: transparent;
+  border: 0;
   font-size: clamp(15px, 2.5vw, 25px);
+  text-shadow: 0 3px 8px #000;
 }
 
 .character-grid {
@@ -273,82 +379,83 @@ button:disabled {
 
 .character-card {
   width: min(330px, 80vw);
-  min-height: 360px;
+  min-height: 320px;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   overflow: hidden;
-  border: 3px solid var(--accent);
-  background: var(--purple);
+  border: 0;
+  background: transparent;
   padding: 0;
 }
 
 .character-card img {
   width: 100%;
   height: 100%;
-  max-height: 430px;
+  max-height: 390px;
   object-fit: contain;
 }
-.character-card h3 {
+
+.character-card h2 {
   width: 100%;
   margin: 0;
-  padding: 15px 8px;
+  padding: 10px 8px;
   text-align: center;
-  background: #160a2ce8;
+  background: #160a2cbb;
   font-size: 12px;
 }
+
 .character-card.no-image {
   justify-content: center;
 }
-.character-card.no-image h3 {
-  background: transparent;
-  font-size: 18px;
-}
+
 .selected-label {
   text-align: center;
-  color: var(--pink);
-  margin: 20px;
+  color: #fff;
+  margin: 8px 14px;
   font-size: 18px;
+  text-shadow: 0 2px 6px #000;
 }
+
 .role-details {
   width: min(700px, 95%);
-  margin: 20px auto;
+  margin: 14px auto;
 }
+
 .role-badge {
-  padding: 15px;
+  padding: 12px;
   background: #603b70;
   text-align: center;
 }
-.reference-item {
-  padding: 12px;
-  margin: 8px 0;
-  background: #392957;
-}
-.reference-item p {
-  color: var(--muted);
-  margin-bottom: 0;
-}
+
+/* Фазы */
 
 .phase-screen,
 .game-screen {
-  padding: 22px 2%;
+  padding: 18px 2%;
 }
+
 .phase-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
+
 .night-number {
-  color: #c5b8d2;
+  color: #eee5f5;
   font-size: clamp(13px, 2vw, 20px);
+  text-shadow: 0 2px 5px #000;
 }
+
 .timer {
   font-family: var(--pixel);
-  font-size: 20px;
+  font-size: 18px;
   color: white;
+  text-shadow: 0 2px 5px #000;
 }
+
 .timer.urgent {
   color: var(--danger);
   animation: pulse 0.5s infinite alternate;
@@ -362,41 +469,57 @@ button:disabled {
 
 .round-banner {
   width: min(900px, 100%);
-  margin: 12px auto;
-  padding: 15px;
-  background: #392957;
+  margin: 10px auto;
+  padding: 10px;
+  background: transparent;
   text-align: center;
+  text-shadow: 0 2px 5px #000;
 }
+
 .round-banner p {
-  margin-bottom: 0;
-  font-size: 20px;
+  margin: 8px 0;
+  font-size: 18px;
 }
+
 .round-banner button {
   margin: 6px;
 }
 
+/* Сообщения фаз */
+
 .phase-content {
-  min-height: 230px;
-  display: grid;
-  place-items: center;
-  padding: 35px;
-  background: #21163bf2;
+  min-height: 0;
+  display: block;
+  padding: 0;
+  margin: 0 0 16px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
+
 .phase-message {
+  margin: 0;
+  padding: 0;
   text-align: center;
-  font-size: clamp(22px, 3vw, 36px);
-  line-height: 1.5;
+  font-size: clamp(20px, 3vw, 32px);
+  line-height: 1.45;
+  color: #fff;
+  background: transparent;
+  text-shadow: 0 2px 6px #000;
 }
+
+.phase-message.starting-message {
+  margin-top: 0;
+  margin-bottom: 12px;
+  font-size: clamp(17px, 2.5vw, 25px);
+}
+
 .phase-actions {
   width: min(800px, 100%);
   margin: 15px auto;
 }
-.utility-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  margin: 18px;
-}
+
+/* Чат */
 
 .chat-panel {
   width: min(850px, 100%);
@@ -404,18 +527,22 @@ button:disabled {
   margin: 20px auto;
   display: flex;
   flex-direction: column;
-  background: var(--panel-light);
+  background: #21163be8;
+  border: 1px solid #ffffff44;
 }
+
 .chat-header {
   padding: 14px;
   border-bottom: 1px solid #ffffff33;
 }
+
 .chat-messages {
   min-height: 130px;
   max-height: 260px;
   overflow-y: auto;
   padding: 14px;
 }
+
 .chat-message {
   display: flex;
   flex-direction: column;
@@ -426,111 +553,274 @@ button:disabled {
   background: #21163b;
   overflow-wrap: anywhere;
 }
+
 .chat-message.mine {
   margin-left: auto;
   background: #51447c;
 }
+
 .chat-form {
   display: flex;
   gap: 8px;
   padding: 12px;
 }
+
+.chat-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  color: white;
+  background: #160d25;
+  border: 1px solid #9a88b7;
+}
+
+.chat-form input::placeholder {
+  color: #c9bfd5;
+}
+
 .chat-form button {
   width: 50px;
   border: 0;
   background: var(--bg);
 }
 
+/* Чат фазы — только в обычном потоке */
+
+#phase-chat {
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  translate: none !important;
+  z-index: 1 !important;
+
+  width: min(850px, 100%);
+  min-width: 0;
+  min-height: 0;
+  max-height: 320px;
+  margin: 14px auto 90px;
+
+  display: flex;
+  flex-direction: column;
+  background: #21163bf5;
+  border: 1px solid #ffffff66;
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 8px 30px #0006;
+}
+
+#phase-chat .chat-messages {
+  flex: 1 1 auto;
+  min-height: 50px;
+  max-height: 180px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #160e2dcc;
+  border: 1px solid #ffffff22;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+#phase-chat .chat-form {
+  display: flex;
+  min-width: 0;
+  background: transparent;
+}
+
+#phase-chat .chat-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: #ffffff12;
+  color: #fff;
+  border: 1px solid #ffffff55;
+  border-radius: 10px;
+}
+
+#phase-chat .chat-form button {
+  flex: 0 0 42px;
+  border-radius: 10px;
+}
+
+/* Игровые экраны */
+
 .game-screen {
   display: flex;
   flex-direction: column;
   align-items: center;
 }
+
 .game-panel {
   margin: 20px auto;
 }
+
 .game-panel h2 {
   text-align: center;
 }
+
+/* Вопросы и ответы */
+
 .feed {
-  min-height: 100px;
-  padding: 12px;
+  min-height: 70px;
+  padding: 8px 0;
   margin: 15px 0;
-  background: #160a2c;
+  background: transparent;
 }
+
 .feed-item {
-  padding: 10px;
-  border-bottom: 1px solid #ffffff22;
+  padding: 12px 4px;
+  border-bottom: 1px solid #ffffff33;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1.6;
+  background: transparent;
+  text-shadow: 0 1px 3px #000;
 }
-.feed-item.silent {
-  color: #aaa;
+
+.feed-item strong {
+  color: #f3d9ff;
+}
+
+.feed-item.silent,
+.feed-item.silent-answer {
+  color: #fff;
   font-style: italic;
 }
+
 .option-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin: 18px 0;
 }
+
 .option-list .option-button {
   margin: 0;
 }
+
+.answer-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0;
+}
+
 .answer-form textarea {
+  width: 100%;
   min-height: 90px;
+  padding: 14px;
+  color: #fff;
+  background: #160d25;
+  border: 1px solid #9a88b7;
   resize: vertical;
 }
+
 .answer-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  width: 100%;
   margin-top: 10px;
 }
+
+#answer-counter {
+  color: #eee5f5;
+}
+
 .blocked-message {
   padding: 12px;
   margin: 10px 0;
   color: #e9c6a9;
   background: #613b3b;
 }
+
 .clue-card {
   padding: 25px;
   margin-bottom: 20px;
   background: #392957;
 }
+
 .clue-card p {
+  color: white;
   font-size: 20px;
   line-height: 1.5;
 }
+
 .vote-results {
   margin-top: 20px;
 }
+
 .ghost-panel {
   text-align: center;
 }
+
 .ghost-panel h2 {
   color: #c5b8d2;
 }
 
+/* Справочник */
+
+.reference-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px;
+  margin: 8px 0;
+  background: #392957;
+}
+
+.reference-item p {
+  color: #eee5f5;
+  margin: 6px 0 0;
+}
+
+.reference-description {
+  min-width: 0;
+  flex: 1;
+}
+
+.reference-image {
+  width: 5vw;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.own-reference {
+  border: 2px solid #e8c77a;
+}
+
+/* Модальные окна — поверх чата и по центру */
+
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 2000;
   display: grid;
   place-items: center;
   padding: 15px;
+  overflow-y: auto;
   background: #080411d9;
 }
+
 .modal-card {
-  width: min(700px, 100%);
-  max-height: 85vh;
-  overflow-y: auto;
   position: relative;
+  width: min(700px, 100%);
+  max-height: min(85vh, 800px);
+  overflow-y: auto;
+  margin: auto;
   padding: 28px;
   background: var(--panel);
   border: 2px solid var(--purple);
 }
+
 .modal-card h2 {
   text-align: center;
 }
+
 .modal-close {
   position: absolute;
   right: 12px;
@@ -540,9 +830,11 @@ button:disabled {
   font-size: 28px;
 }
 
+/* Ошибки */
+
 .error-message {
   position: fixed;
-  z-index: 100;
+  z-index: 3000;
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
@@ -553,51 +845,163 @@ button:disabled {
   border: 2px solid #e8a3b8;
 }
 
+.game-select {
+  display: block;
+  width: 100%;
+  margin: 8px 0 14px;
+  padding: 12px;
+  color: white;
+  background: #21163b;
+  border: 1px solid #9a88b7;
+}
+
+/* Кнопки блокнота и справочника */
+
+.utility-actions {
+  position: fixed;
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+  left: auto;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  z-index: 1000;
+}
+
+.utility-actions[hidden] {
+  display: none !important;
+}
+
+.utility-actions .small-button {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 42px;
+  padding: 10px 14px;
+  font-size: 12px;
+  border: 2px solid #10091e;
+  background: #392957;
+}
+
+/* Планшеты и телефоны */
+
 @media (max-width: 720px) {
   .app {
     padding: 10px;
   }
+
   .welcome-screen {
-    grid-template-columns: 1fr;
-    gap: 20px;
+    padding: 12px;
   }
+
+  .welcome-info {
+    min-height: calc(100vh - 24px);
+  }
+
+  .game-title {
+    min-height: 65vh;
+    padding: 10px;
+  }
+
+  .game-title h1 {
+    font-size: clamp(23px, 7vw, 48px);
+  }
+
   .welcome-image {
     aspect-ratio: 16 / 9;
     max-height: 35vh;
   }
-  .welcome-info {
-    align-items: stretch;
-  }
-  .welcome-info .big-button {
-    width: 100%;
-  }
-  .game-title h1 {
-    font-size: clamp(20px, 6vw, 34px);
-  }
+
   .player-list,
   .option-list {
     grid-template-columns: 1fr;
   }
+
   .room-code {
     flex-direction: column;
   }
-  .phase-content {
-    min-height: 180px;
-    padding: 20px;
+
+  .phase-screen,
+  .game-screen {
+    padding: 12px 1%;
+  }
+
+  .phase-message {
+    font-size: clamp(18px, 5vw, 26px);
+  }
+
+  .feed-item {
+    font-size: 18px;
+  }
+
+  .chat-panel {
+    width: 100%;
+    margin: 14px auto;
+  }
+
+  #phase-chat {
+    width: 100%;
+    max-height: 280px;
+    margin: 12px auto 85px;
+  }
+
+  #phase-chat .chat-messages {
+    max-height: 150px;
+  }
+
+  #phase-chat .chat-form input {
+    padding: 10px;
+  }
+
+  #phase-chat .chat-form button {
+    flex: 0 0 42px;
+  }
+
+  .utility-actions {
+    top: auto;
+    right: 10px;
+    bottom: 10px;
+    gap: 7px;
+  }
+
+  .utility-actions .small-button {
+    min-height: 38px;
+    padding: 9px 12px;
+    font-size: 11px;
+  }
+
+  .modal {
+    padding: 10px;
+  }
+
+  .modal-card {
+    width: 100%;
+    max-height: 90vh;
+    padding: 22px 16px;
   }
 }
 
 @media (max-width: 420px) {
   .character-card {
-    min-height: 300px;
+    min-height: 280px;
   }
+
   .game-panel {
     padding: 18px;
   }
+
   .night-number {
     font-size: 11px;
   }
+
   .timer {
     font-size: 14px;
+  }
+
+  .reference-image {
+    width: 48px;
   }
 }

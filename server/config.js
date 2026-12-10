@@ -11,7 +11,7 @@ const FAST = process.env.FAST === "1";
 module.exports = {
   PORT: process.env.PORT || 3000,
 
-  MIN_PLAYERS: Number(process.env.MIN_PLAYERS) || 3,
+  MIN_PLAYERS: Number(process.env.MIN_PLAYERS) || 1,
   MAX_PLAYERS: 8,
 
   NICK_MAX_LENGTH: 12,

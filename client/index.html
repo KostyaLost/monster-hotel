@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ru">
 <head>
@@ -51,7 +50,7 @@
         <strong id="room-code">----</strong>
         <button id="copy-code-button">Копировать код</button>
       </div>
-      <p id="player-count" class="player-count">Игроков: 0 из 4–8</p>
+      <p id="player-count" class="player-count">Игроков: 0 из 3–8</p>
       <h3>Гости отеля</h3>
       <div id="player-list" class="player-list"></div>
       <button id="start-game-button" class="big-button">Начать игру</button>
@@ -77,18 +76,6 @@
       <div id="phase-message" class="phase-message">Игра начинается</div>
     </div>
     <div id="phase-actions" class="phase-actions"></div>
-    <div class="utility-actions">
-      <button id="notebook-button" class="small-button">Блокнот</button>
-      <button id="reference-button" class="small-button">Справочник</button>
-    </div>
-    <div id="phase-chat" class="chat-panel">
-      <div class="chat-header">ОБЩИЙ ЧАТ</div>
-      <div id="chat-messages" class="chat-messages"></div>
-      <form id="chat-form" class="chat-form">
-        <input id="chat-input" maxlength="150" placeholder="Сообщение...">
-        <button type="submit">➤</button>
-      </form>
-    </div>
   </section>
 
   <section id="date-screen" class="screen game-screen" hidden>
@@ -171,6 +158,20 @@
       <button id="play-again-button" class="big-button">Снова в лобби</button>
     </div>
   </section>
+
+  <div class="utility-actions" hidden>
+    <button id="notebook-button" class="small-button">Блокнот</button>
+    <button id="reference-button" class="small-button">Справочник</button>
+  </div>
+
+  <div id="phase-chat" class="chat-panel" hidden>
+    <div class="chat-header">ОБЩИЙ ЧАТ</div>
+    <div id="chat-messages" class="chat-messages"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" maxlength="150" placeholder="Сообщение...">
+      <button type="submit">➤</button>
+    </form>
+  </div>
 
   <div id="notebook-modal" class="modal" hidden>
     <div class="modal-card">
