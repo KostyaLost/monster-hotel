@@ -13,10 +13,13 @@
 </head>
 <body>
 <main class="app">
+  <div id="timer" class="timer global-timer" hidden></div>
+  <div id="round-banner" class="round-banner" hidden></div>
+  <div id="vote-summary" class="vote-summary" hidden></div>
 
   <section id="welcome-screen" class="screen welcome-screen">
     <div class="welcome-image image-placeholder">
-      <img src="assets/images/welcome.png" alt="Отель">
+      <img src="assets/images/castel_load.webp" alt="Отель">
       <span class="placeholder-label">Отель свиданий для монстров</span>
     </div>
     <div class="welcome-info">
@@ -50,9 +53,12 @@
         <strong id="room-code">----</strong>
         <button id="copy-code-button">Копировать код</button>
       </div>
-      <p id="player-count" class="player-count">Игроков: 0 из 3–8</p>
+      <p id="player-count" class="player-count">Игроков: 0 из 4–8</p>
       <h3>Гости отеля</h3>
       <div id="player-list" class="player-list"></div>
+      <h3>Выбери аватар (не влияет на роль)</h3>
+      <div id="avatar-options" class="avatar-options"></div>
+      <p id="host-wait" hidden>Ждём, пока хост начнёт игру</p>
       <button id="start-game-button" class="big-button">Начать игру</button>
       <button id="leave-button" class="back-button">Выйти</button>
     </div>
@@ -62,16 +68,15 @@
     <div class="character-heading">ВАШ ПЕРСОНАЖ</div>
     <div id="character-grid" class="character-grid"></div>
     <p id="selected-character-label" class="selected-label">Карточка загружается...</p>
-    <div id="role-details" class="role-details"></div>
     <button id="character-continue" class="big-button" hidden>Продолжить</button>
   </section>
 
   <section id="phase-screen" class="screen phase-screen" hidden>
     <div class="phase-top">
       <div id="phase-number" class="night-number">РАУНД 1</div>
-      <div id="timer" class="timer" hidden>00:00</div>
+
     </div>
-    <div id="round-banner" class="round-banner" hidden></div>
+
     <div class="phase-content">
       <div id="phase-message" class="phase-message">Игра начинается</div>
     </div>
@@ -155,7 +160,8 @@
       <div id="game-over-result"></div>
       <h2>Карточки игроков</h2>
       <div id="all-cards" class="player-list"></div>
-      <button id="play-again-button" class="big-button">Снова в лобби</button>
+      <button id="play-again-button" class="big-button">В лобби</button>
+      <p id="final-wait" hidden>Ждём возвращения хоста в лобби</p>
     </div>
   </section>
 
@@ -173,19 +179,21 @@
     </form>
   </div>
 
-  <div id="notebook-modal" class="modal" hidden>
+  <div id="notebook-modal" class="modal" role="dialog" aria-modal="true" aria-label="Блокнот" hidden>
     <div class="modal-card">
-      <button class="modal-close" data-close="notebook-modal">×</button>
+      <button class="modal-close" type="button" aria-label="Закрыть" data-close="notebook-modal">×</button>
       <h2>БЛОКНОТ</h2>
       <div id="notebook-content"></div>
+      <button type="button" class="small-button modal-dismiss" data-close="notebook-modal">Закрыть</button>
     </div>
   </div>
 
-  <div id="reference-modal" class="modal" hidden>
+  <div id="reference-modal" class="modal" role="dialog" aria-modal="true" aria-label="Справочник" hidden>
     <div class="modal-card">
-      <button class="modal-close" data-close="reference-modal">×</button>
+      <button class="modal-close" type="button" aria-label="Закрыть" data-close="reference-modal">×</button>
       <h2>СПРАВОЧНИК</h2>
       <div id="reference-content"></div>
+      <button type="button" class="small-button modal-dismiss" data-close="reference-modal">Закрыть</button>
     </div>
   </div>
 

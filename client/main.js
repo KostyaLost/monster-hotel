@@ -1,4 +1,3 @@
-
 (() => {
   "use strict";
 
@@ -26,6 +25,10 @@
     token: null,
     code: null,
     partnerId: null,
+    dateView: null,
+    pendingClue: false,
+    voteSummary: "",
+    morningReceived: false,
     expectedAskerId: null,
   };
 
@@ -156,21 +159,9 @@
       (id) => $(id) && !$(id).hidden,
     );
 
-    const gameScreens = [
-      "phase-screen",
-      "date-screen",
-      "bar-screen",
-      "clue-screen",
-      "vote-screen",
-      "night-screen",
-      "morning-screen",
-    ];
+    tools.hidden = !state.room || ["welcome-screen", "login-screen", "lobby-screen"].includes(visibleScreen);
+    $("round-banner").hidden = !state.round || !state.card || ["lobby-screen", "game-over-screen"].includes(visibleScreen) || !state.alive;
 
-    tools.hidden = !(
-      gameScreens.includes(visibleScreen) &&
-      state.round === 1 &&
-      !["starting", "roles", "lobby", "game_over"].includes(state.phase)
-    );
   }
 
   // --------------------------------------------------
@@ -194,6 +185,8 @@
       state.alive &&
       ["discussion", "vote"].includes(state.phase);
 
+    const destination = visibleScreen === "vote-screen" ? $("vote-screen") : $("phase-screen");
+    if (destination && panel.parentElement !== destination) destination.append(panel);
     panel.hidden = !(chatScreen && canUseChat);
 
     const input = $("chat-input");
@@ -298,8 +291,8 @@
       }
     };
 
-    tick();
     state.timerInterval = setInterval(tick, 200);
+    tick();
   }
 
   function stopTimer() {
@@ -366,6 +359,20 @@
     }
   }
 
+  const avatars = ["vampire", "zombie", "werewolf", "siren", "gorgon", "succubus"];
+
+  function monsterImage(monster) {
+    return avatars.includes(monster.id) ? `assets/images/${monster.id}.webp` : "assets/images/monster-placeholder.svg";
+  }
+
+  function avatarImage(id) {
+    if (!avatars.includes(id)) return $el("span", "avatar-placeholder", "?");
+    const img = $el("img", "avatar-image");
+    img.src = `assets/images/${id}.webp`;
+    img.alt = "Аватар";
+    return img;
+  }
+
   function appendMonsterReference(container, monster, own = false) {
     const item = $el(
       "article",
@@ -373,8 +380,7 @@
     );
 
     const image = $el("img", "reference-image");
-    image.src =
-      `assets/images/${monster.sprite || `${monster.id}.webp`}`;
+    image.src = monsterImage(monster);
     image.alt = monster.name || "Монстр";
     image.onerror = () => {
       image.hidden = true;
@@ -399,11 +405,24 @@
     container.append(item);
   }
 
+  function closeModal(modal, restoreFocus = true) {
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    if (restoreFocus) $(modal.id.replace("-modal", "-button"))?.focus();
+  }
+
+  function showModal(modal) {
+    document.querySelectorAll(".modal:not([hidden])").forEach(other => closeModal(other, false));
+    modal.hidden = false;
+    modal.querySelector(".modal-close")?.focus();
+  }
+
   function openReference() {
     const modal = $("reference-modal");
     const content = $("reference-content");
     if (!modal || !content) return;
 
+    if (!modal.hidden) { closeModal(modal); return; }
     clear(content);
 
     const ownMonster = monsterCard();
@@ -419,7 +438,7 @@
       .filter((monster) => !ownMonster || monster.id !== ownMonster.id)
       .forEach((monster) => appendMonsterReference(content, monster));
 
-    modal.hidden = false;
+    showModal(modal);
   }
 
   // --------------------------------------------------
@@ -440,6 +459,7 @@
     const content = $("notebook-content");
     if (!modal || !content) return;
 
+    if (!modal.hidden) { closeModal(modal); return; }
     clear(content);
 
     if (!state.notebook.length) {
@@ -455,7 +475,7 @@
       content.append(item);
     });
 
-    modal.hidden = false;
+    showModal(modal);
   }
 
   // --------------------------------------------------
@@ -482,8 +502,7 @@
       emit("rejoin", { code, token });
     }
   }
-
-  // --------------------------------------------------
+    // --------------------------------------------------
   // ВХОД
   // --------------------------------------------------
 
@@ -538,7 +557,8 @@
 
     $("copy-code-button")?.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText($("room-code").textContent);
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText($("room-code").textContent);
+      else { const field = $el("textarea"); field.value = $("room-code").textContent; document.body.append(field); field.select(); const copied = document.execCommand("copy"); field.remove(); if (!copied) throw new Error("copy"); }
         $("copy-code-button").textContent = "Скопировано!";
       } catch {
         showError("Не удалось скопировать код. Скопируй его вручную.");
@@ -589,10 +609,7 @@
     roomPlayers.forEach((player) => {
       const item = $el("div", "player-item");
 
-      item.textContent =
-        `${player.nick || "Гость"}` +
-        `${player.id === state.myId ? " (вы)" : ""}` +
-        `${player.id === data.hostId ? " ★" : ""}`;
+      item.append(avatarImage(player.avatar), $el("span", "", `${player.nick || "Гость"}${player.id === state.myId ? " (вы)" : ""}${player.id === data.hostId ? " ★" : ""}`));
 
       list.append(item);
     });
@@ -605,7 +622,16 @@
     const isHost = data.hostId === state.myId;
     const start = $("start-game-button");
 
-    start.hidden = false;
+    const choices = $("avatar-options");
+    clear(choices);
+    avatars.forEach(id => {
+      const button = addButton(choices, "", () => emit("select_character", {characterId: id}), "avatar-choice");
+      button.append(avatarImage(id));
+      button.setAttribute("aria-label", `Аватар ${avatars.indexOf(id)+1}`);
+      button.setAttribute("aria-pressed", String(myPlayer()?.avatar === id));
+    });
+    start.hidden = !isHost;
+    $("host-wait").hidden = isHost;
     start.disabled = !isHost || roomPlayers.length < 2;
 
     if (!isHost) {
@@ -618,12 +644,20 @@
       start.textContent = "Начать игру";
     }
 
+    if (state.phase !== "lobby") resetGameUI();
     state.phase = "lobby";
-    state.round = 1;
+    state.round = 0;
     state.chatAllowed = false;
     state.alive = true;
 
     showScreen("lobby-screen");
+  }
+
+  function resetGameUI() {
+    state.card = null; state.notebook = []; state.dateView = null; state.pendingClue = false; state.voteSummary = ""; state.morningReceived = false; state.lastChatAt = 0;
+    clear($("round-banner")); clear($("chat-messages")); clear($("vote-summary"));
+    $("vote-summary").hidden = true; $("round-banner").hidden = true;
+    stopTimer(); resetDateTurn();
   }
 
   function handleRoomUpdate(data = {}) {
@@ -640,7 +674,11 @@
       return;
     }
 
-    if (!state.alive && state.phase !== "game_over") {
+    if (data.phase === "game_over" && state.phase === "game_over") {
+      $("play-again-button").hidden = data.hostId !== state.myId;
+      $("final-wait").hidden = data.hostId === state.myId;
+    }
+    if (!state.alive && !["game_over", "starting"].includes(state.phase)) {
       showGhostScreen();
       return;
     }
@@ -659,29 +697,19 @@
     const grid = $("character-grid");
     clear(grid);
 
-    const details = $("role-details");
-    if (details) {
-      clear(details);
-      details.hidden = true;
-    }
-
     if (monster && grid) {
       const card = $el("article", "character-card selected");
       const image = $el("img", "character-image");
 
       image.alt = monster.name || "Персонаж";
-      image.src =
-        `assets/images/${monster.sprite || `${monster.id}.webp`}`;
+      image.src = monsterImage(monster);
 
       image.onerror = () => {
         image.hidden = true;
         card.classList.add("no-image");
       };
 
-      card.append(
-        image,
-        $el("h2", "", monster.name || "Персонаж"),
-      );
+      card.append(image);
 
       grid.append(card);
     }
@@ -692,7 +720,7 @@
         : `Ты — ${monster?.name || "монстр"}`;
 
     showScreen("characters-screen");
-    startRoleCardTimer();
+    // Карточка остаётся до следующей серверной фазы.
   }
 
   // --------------------------------------------------
@@ -701,6 +729,8 @@
 
   function renderRoundStart(data = {}) {
     state.round = data.round || state.round;
+    state.dateView = null; state.pendingClue = false; state.morningReceived = false;
+    $("vote-summary").hidden = true;
 
     const banner = $("round-banner");
     if (!banner) return;
@@ -754,14 +784,14 @@
   function handlePhase(data = {}) {
     stopRoleTimer();
 
+    if (data.name === "starting") { resetGameUI(); state.alive = true; }
     state.phase = data.name || state.phase;
-    state.round = data.round || state.round;
+    state.round = data.round ?? state.round;
 
     state.chatAllowed = ["discussion", "vote"].includes(state.phase);
 
     if (data.seconds != null) {
-      const timerTarget =
-        state.phase === "dates" ? "date-timer" : "timer";
+      const timerTarget = "timer";
       startTimer(data.seconds, timerTarget);
     } else {
       stopTimer();
@@ -769,6 +799,8 @@
 
     setBodyState();
 
+    if (!state.alive && !["starting", "lobby", "game_over"].includes(state.phase)) { showGhostScreen(); return; }
+    if (state.phase === "lobby") { if (state.room) renderLobby(state.room); return; }
     if (state.phase === "roles") {
       if (state.card) renderRoleCard();
       return;
@@ -787,14 +819,14 @@
     if (state.phase === "dates") {
       $("phase-number").textContent = `РАУНД ${state.round}`;
       $("phase-message").textContent = "Подбираем пары...";
-      showScreen("phase-screen");
+      showScreen(state.dateView || "phase-screen");
       return;
     }
 
     if (state.phase === "clues") {
       $("phase-number").textContent = `РАУНД ${state.round}`;
       $("phase-message").textContent = "Ожидаем улики...";
-      showScreen("phase-screen");
+      showScreen(state.pendingClue ? "clue-screen" : "phase-screen");
       return;
     }
 
@@ -814,12 +846,12 @@
     }
 
     if (state.phase === "morning") {
-      $("morning-message").textContent = "Отель просыпается...";
+      if (!state.morningReceived) $("morning-message").textContent = "Отель просыпается...";
       showScreen("morning-screen");
       return;
     }
 
-    if (state.phase === "game_over") return;
+    if (state.phase === "game_over") { stopTimer(); return; }
   }
 
   // --------------------------------------------------
@@ -851,12 +883,13 @@
   }
 
   function renderDate(data = {}) {
+    if (!state.alive) return;
+    state.dateView = data.bar ? "bar-screen" : "date-screen";
     if (data.bar) {
       renderBar();
       return;
     }
 
-    state.phase = "dates";
     state.partnerId = data.partnerId || null;
     state.expectedAskerId = data.firstAskerId || null;
 
@@ -866,6 +899,8 @@
     $("date-partner").textContent =
       `Партнёр: ${safe(data.partnerNick, playerName(data.partnerId))}`;
 
+    const partner = players().find(p => p.id === data.partnerId);
+    $("date-partner").prepend(avatarImage(partner?.avatar));
     clear($("date-feed"));
     $("date-round").textContent =
       `РАУНД ${state.round} · СВИДАНИЕ`;
@@ -902,8 +937,6 @@
   // --------------------------------------------------
 
   function renderBar() {
-    state.phase = "dates";
-
     const container = $("bar-players");
     clear(container);
 
@@ -955,6 +988,7 @@
     clear(container);
 
     state.currentTurn = data.turn;
+    state.expectedAskerId = state.myId;
     state.canAnswer = false;
 
     $("answer-form").hidden = true;
@@ -994,8 +1028,7 @@
 
     showScreen("date-screen");
   }
-
-  function handleQuestion(data = {}) {
+    function handleQuestion(data = {}) {
     state.currentQuestion = data;
     state.canAnswer = data.askerId !== state.myId;
 
@@ -1070,10 +1103,10 @@
   }
 
   function handleBlocked(data = {}) {
-    $("blocked-message").textContent =
-      data.reason
-        ? `Бармен закашлялся: ${data.reason}`
-        : "Бармен закашлялся и не расслышал. Попробуй ответить иначе.";
+    if (["discussion", "vote"].includes(state.phase)) { showError(data.reason || "Сообщение не принято"); return; }
+    if (state.phase !== "dates" || !state.currentQuestion) return;
+    state.canAnswer = state.currentQuestion.askerId !== state.myId;
+    $("blocked-message").textContent = "Бармен закашлялся и не расслышал. Попробуй ответить иначе.";
 
     $("blocked-message").hidden = false;
 
@@ -1103,10 +1136,12 @@
       $el("small", "", `Источник: ${safe(data.source, "неизвестно")}`),
     );
 
-    addNotebookEntry("Улика о персонаже", text);
-
-    state.phase = "clues";
-    showScreen("clue-screen");
+    addNotebookEntry(`Улика: ${data.aboutNick || playerName(data.aboutId)} · раунд ${data.round || state.round}`, text);
+    $("clue-card").prepend($el("p", "", `О ком: ${data.aboutNick || playerName(data.aboutId)}`));
+    if (data.source === "date" && state.phase === "dates") state.pendingClue = true;
+    if (!state.alive) return;
+    if (state.phase === "clues" || (state.phase === "dates" && ["date", "bar"].includes(data.source))) showScreen("clue-screen");
+    if (data.source === "spy" && state.phase === "night") $("night-message").textContent = `Улика: ${text}`;
   }
 
   // --------------------------------------------------
@@ -1186,7 +1221,9 @@
       );
     }
 
-    showScreen("vote-screen");
+    $("vote-summary").textContent = Array.from($("vote-results").children).map(n => n.textContent).join("\n");
+    $("vote-summary").hidden = false;
+    if (state.alive) showScreen("vote-screen");
   }
 
   // --------------------------------------------------
@@ -1225,7 +1262,8 @@
           },
         );
       });
-    } else {
+    }
+    {
       const targetLabel = $el("label", "", "Цель охоты");
       const target = $el("select", "game-select");
 
@@ -1278,6 +1316,7 @@
   // --------------------------------------------------
 
   function handleMorning(data = {}) {
+    state.morningReceived = true;
     const message = $("morning-message");
     clear(message);
 
@@ -1310,14 +1349,13 @@
       );
     }
 
-    showScreen("morning-screen");
+    if (state.alive) showScreen("morning-screen");
   }
 
   function handleAlibi(data = {}) {
-    $("morning-message").textContent =
-      `${safe(data.nick, "Игрок")}, тебе нужно объяснить своё алиби.`;
-
-    showScreen("morning-screen");
+    const text = `${safe(data.nick, "Игрок")} — не охотник (алиби).`;
+    addNotebookEntry(`Алиби · раунд ${data.round || state.round}`, text);
+    if (["night", "morning"].includes(state.phase)) $("morning-message").append($el("p", "", text));
   }
 
   // --------------------------------------------------
@@ -1339,6 +1377,7 @@
 
   function handleGameOver(data = {}) {
     state.phase = "game_over";
+    $("vote-summary").hidden = true;
     state.chatAllowed = false;
 
     stopTimer();
@@ -1361,7 +1400,7 @@
       $("game-over-result").append($el("p", "", data.reason));
     }
 
-    (data.cards || []).forEach((card) => {
+    Object.values(data.cards || {}).forEach((card) => {
       const identity =
         card.monster?.name ||
         card.cover?.name ||
@@ -1372,7 +1411,7 @@
         $el(
           "div",
           "player-item",
-          `${card.nick || "Игрок"} — ${identity}`,
+          `${card.nick || "Игрок"} — ${card.role === "hunter" ? "Охотник (прикрытие: " + identity + ")" : identity}`,
         ),
       );
     });
@@ -1383,6 +1422,8 @@
       );
     }
 
+    $("play-again-button").hidden = state.room?.hostId !== state.myId;
+    $("final-wait").hidden = state.room?.hostId === state.myId;
     showScreen("game-over-screen");
   }
 
@@ -1495,11 +1536,12 @@
     });
 
     $("clue-continue")?.addEventListener("click", () => {
-      showScreen("phase-screen");
+      if (state.phase === "dates" && state.dateView === "bar-screen") { $("bar-players").querySelectorAll("button").forEach(b => b.disabled = true); showScreen("bar-screen"); }
+      else if (state.phase === "clues" || state.phase === "dates") showScreen("phase-screen");
     });
 
     $("morning-continue")?.addEventListener("click", () => {
-      showScreen("phase-screen");
+      if (state.phase === "morning") { $("phase-message").textContent = "Ожидаем следующий раунд"; showScreen("phase-screen"); }
     });
 
     $("notebook-button")?.addEventListener("click", openNotebook);
@@ -1508,17 +1550,23 @@
     document.querySelectorAll("[data-close]").forEach((node) => {
       node.addEventListener("click", () => {
         const modal = $(node.dataset.close);
-        if (modal) modal.hidden = true;
+        closeModal(modal);
       });
     });
 
-    $("play-again-button")?.addEventListener("click", () => {
-      state.card = null;
-      state.notebook = [];
-      state.phase = "lobby";
-      state.round = 1;
+    document.querySelectorAll(".modal").forEach(modal => {
+      modal.addEventListener("click", event => {
+        if (event.target === modal) closeModal(modal);
+      });
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        document.querySelectorAll(".modal:not([hidden])").forEach(modal => closeModal(modal));
+      }
+    });
 
-      emit("start_game");
+    $("play-again-button")?.addEventListener("click", () => {
+      if (state.room?.hostId === state.myId) emit("return_lobby");
     });
   }
 
@@ -1529,8 +1577,8 @@
   async function init() {
     initControls();
     initSocket();
-    await loadReference();
     showScreen("welcome-screen");
+    await loadReference();
   }
 
   init();
