@@ -1125,15 +1125,26 @@
   // УЛИКИ О ПЕРСОНАЖЕ
   // --------------------------------------------------
 
-  function handleClue(data = {}) {
+   function handleClue(data = {}) {
     const text = safe(data.text, "Улика получена.");
+
+    // Иконка лупы
+    const icon = document.createElement("img");
+    icon.src = "assets/images/lupa.webp";
+    icon.alt = "";
+    icon.className = "clue-icon";
+
+    // Откуда улика — по-русски
+    const sources = { date: "свидание", bar: "бармен", spy: "слежка" };
+    const source = sources[data.source] || "неизвестно";
 
     clear($("clue-card"));
 
     $("clue-card").append(
+      icon,                                   // ← вот этого не хватало
       $el("h2", "", "Новая улика о персонаже"),
       $el("p", "", text),
-      $el("small", "", `Источник: ${safe(data.source, "неизвестно")}`),
+      $el("small", "", `Источник: ${source}`),
     );
 
     addNotebookEntry(`Улика: ${data.aboutNick || playerName(data.aboutId)} · раунд ${data.round || state.round}`, text);

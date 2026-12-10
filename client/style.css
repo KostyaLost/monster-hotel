@@ -978,7 +978,22 @@ body[data-phase="vote"] #phase-chat {
   background: #392957;
   overflow-wrap: anywhere;
 }
+/* Иконки в кнопках (например, лупа на кнопке «Блокнот») — в строку с текстом */
+.button-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
 
+/* Лупа на экране улики — отдельной строкой по центру над заголовком */
+.clue-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  display: block;
+  margin: 0 auto 8px;
+}
 .clue-card p {
   color: white;
   font-size: 20px;
