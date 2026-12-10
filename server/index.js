@@ -120,6 +120,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("select_character", gameEvent(flow.onSelectCharacter));
+    socket.on("return_lobby", gameEvent(flow.returnToLobby));
   socket.on("pick_question", gameEvent(flow.onPickQuestion));
   socket.on("answer", gameEvent(flow.onAnswer));
   socket.on("bar_pick", gameEvent(flow.onBarPick));

@@ -500,11 +500,24 @@ function createFlow(io, data) {
     if (room.phase === "game_over" && room.lastGameOver) toPlayer(id, "game_over", room.lastGameOver);
   }
 
+    // После финала хост возвращает всех в лобби: новая партия, можно сменить аватар и позвать ещё игроков
+  function returnToLobby(room, playerId) {
+    if (room.phase !== "game_over" || room.hostId !== playerId) return;
+    clearTimeout(room.timer);
+    room.players = room.players.filter((p) => p.connected || p.leaveTimer);
+    rooms.resetGameState(room);
+    room.players.forEach((p) => (p.alive = true));
+    room.phase = "lobby";
+    toRoom(room, "phase", { name: "lobby", seconds: 0, round: 0 });
+    broadcastRoom(room);
+  }
+
   return {
     onDisconnect,
     onRejoin,
     startGame,
     onSelectCharacter,
+    returnToLobby,
     onPickQuestion,
     onAnswer,
     onBarPick,
