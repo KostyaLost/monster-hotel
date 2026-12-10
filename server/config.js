@@ -11,7 +11,7 @@ const FAST = process.env.FAST === "1";
 module.exports = {
   PORT: process.env.PORT || 3000,
 
-  MIN_PLAYERS: Number(process.env.MIN_PLAYERS) || 3,
+  MIN_PLAYERS: Number(process.env.MIN_PLAYERS) || 4,
   MAX_PLAYERS: 8,
 
   NICK_MAX_LENGTH: 12,
@@ -42,7 +42,7 @@ module.exports = {
   // При 4 живых алиби сразу выдаёт охотника: у жертвы остаётся один подозреваемый.
   ALIBI_MIN_ALIVE: 5,
 
-  ANSWER_MAX_LENGTH: 100,
+  ANSWER_MAX_LENGTH: 300,
   CHAT_MAX_LENGTH: 150,
-  CHAT_COOLDOWN_MS: FAST ? 0 : 3000,
+  CHAT_COOLDOWN_MS: FAST ? 0 : 1000,
 };
